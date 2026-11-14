@@ -181,12 +181,9 @@ export const LoginPage: React.FC = () => {
       <div className="flex-1 w-full max-w-[480px] flex flex-col justify-center py-10 sm:py-14">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="font-bold text-[28px] sm:text-[32px] text-[#06202E] leading-tight mb-2">
+          <h1 className="font-bold text-[28px] sm:text-[32px] text-[#06202E] leading-tight">
             Sign in to your account
           </h1>
-          <p className="text-sm text-gray-500">
-            Patients and Healthcare Providers can sign in below
-          </p>
         </div>
 
         {/* Google OAuth Button */}
