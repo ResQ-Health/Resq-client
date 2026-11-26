@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AiOutlineCloseCircle, AiOutlineClose, AiOutlineCheckCircle } from 'react-icons/ai';
 import { useResendOTP, useVerifyOTP } from '../../services/authService';
+import toast from 'react-hot-toast';
 
 function VerificationProviderPage() {
   const location = useLocation();
@@ -86,6 +87,7 @@ function VerificationProviderPage() {
       {
         onSuccess: () => {
           setNotification('resend_success');
+          toast.success('A code has been sent, check your mail');
           const seconds = 60;
           setCountdown(seconds);
           setCanResend(false);
@@ -93,8 +95,9 @@ function VerificationProviderPage() {
           const endTime = Date.now() + seconds * 1000;
           localStorage.setItem(TIMER_KEY, endTime.toString());
         },
-        onError: () => {
+        onError: (error: any) => {
           setNotification('error');
+          toast.error(error?.response?.data?.message || 'Failed to resend code. Please try again.');
         }
       }
     );

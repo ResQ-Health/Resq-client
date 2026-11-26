@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { AiOutlineCloseCircle, AiOutlineClose, AiOutlineCheckCircle } from 'react-icons/ai';
 import { useVerifyOTP, useResendOTP } from '../../services/authService';
 import { useAuth } from '../../contexts/AuthContext';
+import toast from 'react-hot-toast';
 
 function VerificationPage() {
   const location = useLocation();
@@ -15,6 +16,16 @@ function VerificationPage() {
   const email = location.state?.email || 'Joshuanasiru@yandex.com';
   const [codes, setCodes] = useState(Array(6).fill(''));
   const [notification, setNotification] = useState<'success' | 'error' | null>(null);
+  const [countdown, setCountdown] = useState(0);
+
+  // Countdown timer for resend cooldown
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = setInterval(() => {
+      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [countdown]);
 
   const handleChange = (val: string, idx: number) => {
     const digit = val.replace(/\D/, '').slice(-1);
@@ -122,7 +133,24 @@ function VerificationPage() {
   }, [notification]);
 
   const handleResendCode = () => {
-    resendOTPMutation.mutate({ email });
+    if (!email) {
+      toast.error('Email address is missing.');
+      return;
+    }
+    if (countdown > 0 || resendOTPMutation.isPending) return;
+
+    resendOTPMutation.mutate(
+      { email },
+      {
+        onSuccess: () => {
+          toast.success('A code has been sent, check your mail');
+          setCountdown(60);
+        },
+        onError: (error: any) => {
+          toast.error(error?.response?.data?.message || 'Failed to resend code. Please try again.');
+        },
+      }
+    );
   };
 
   return (
@@ -202,13 +230,17 @@ function VerificationPage() {
       {/* Resend link */}
       <p className="text-sm text-gray-700 text-center">
         Didn't get the mail? Check spam or{' '}
-        <button
-          onClick={handleResendCode}
-          disabled={verifyMutation.isPending}
-          className="underline text-blue-600 hover:text-blue-700 disabled:text-gray-400"
-        >
-          send a new code
-        </button>
+        {countdown > 0 ? (
+          <span className="text-gray-400 font-medium">resend code in {countdown}s</span>
+        ) : (
+          <button
+            onClick={handleResendCode}
+            disabled={verifyMutation.isPending || resendOTPMutation.isPending}
+            className="underline text-blue-600 hover:text-blue-700 disabled:text-gray-400"
+          >
+            {resendOTPMutation.isPending ? 'Sending...' : 'send a new code'}
+          </button>
+        )}
       </p>
     </div>
   );
