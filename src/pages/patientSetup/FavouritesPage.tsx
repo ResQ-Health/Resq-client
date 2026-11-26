@@ -1,25 +1,19 @@
 import { useMemo } from 'react';
 import HospitalCard from '../../components/HospitalCard';
-import { usePatientProfile, useToggleFavoriteProvider } from '../../services/userService';
+import { useFavoriteProviders, useToggleFavoriteProvider } from '../../services/userService';
 import { Hospital } from '../../data/hospitals';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { MdFavorite } from 'react-icons/md';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { useQueryClient } from '@tanstack/react-query';
 
 export default function FavouritesPage() {
-    const { data: profileData, isLoading, error } = usePatientProfile();
+    const { data: favoriteProviders, isLoading, error } = useFavoriteProviders();
     const toggleFavoriteMutation = useToggleFavoriteProvider();
-    const queryClient = useQueryClient();
 
     // Transform favorite providers from API to Hospital format
     const favoriteHospitals = useMemo(() => {
-        if (!profileData?.metadata?.favorite_providers) {
-            return [];
-        }
-
-        return profileData.metadata.favorite_providers.map((provider: any): Hospital => {
+        return (favoriteProviders ?? []).map((provider): Hospital => {
             // Build address string from address object
             const addressParts = [
                 provider.address?.street,
@@ -46,14 +40,12 @@ export default function FavouritesPage() {
                 image: provider.banner_image_url || provider.logo || undefined,
             };
         });
-    }, [profileData]);
+    }, [favoriteProviders]);
 
     const handleRemoveFavorite = (providerId: string, providerName: string) => {
         toggleFavoriteMutation.mutate(providerId, {
             onSuccess: () => {
                 toast.success(`${providerName} removed from favorites`);
-                // Invalidate the patient profile query to refresh the list
-                queryClient.invalidateQueries({ queryKey: ['patientProfile'] });
             },
             onError: () => {
                 toast.error(`Failed to remove ${providerName} from favorites`);

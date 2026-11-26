@@ -198,6 +198,7 @@ export const API_ENDPOINTS = {
             SAVE: (id: string) => `/api/v1/reviews/${id}/save`,
         },
         FAVORITES: {
+            GET_ALL: '/api/v1/auth/favorites/providers',
             TOGGLE: '/api/v1/auth/favorites/providers/toggle',
             STATUS: (id: string) => `/api/v1/auth/favorites/providers/${id}/status`,
         }

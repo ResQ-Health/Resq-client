@@ -51,7 +51,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ isOpen, onClose }) => 
     const handleLogout = () => {
         logout();
         onClose();
-        window.location.href = 'https://resqhealth.africa';
+        navigate('/login', { replace: true });
     };
 
     const getUserInitials = () => {
