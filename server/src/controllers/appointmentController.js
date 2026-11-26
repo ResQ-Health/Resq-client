@@ -1277,60 +1277,13 @@ const getPatientAppointments = async (req, res) => {
     // Fetch patient details once (used for all appointments)
     const patient = await User.findOne({ id: patientId }).select('id full_name email phone_number contact_details location_details personal_details').lean();
 
-    // Discover any related accounts that belong to this same patient (e.g. secondary email or same phone)
-    let relatedPatientIds = [patientId];
-    let relatedEmails = patient?.email ? [patient.email.trim()] : [];
-    let relatedPhones = patient?.phone_number ? [patient.phone_number.trim()] : [];
+    // Query appointments for THIS authenticated patient only
+    const patientFilters = [{ patient_id: patientId }];
 
-    if (patient?.full_name && patient.full_name.trim().length >= 4) {
-      const trimmedName = patient.full_name.trim();
-      const escapedName = trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const relatedQuery = [{ full_name: new RegExp(`^${escapedName}$`, 'i') }];
-      if (patient.phone_number && patient.phone_number.trim()) {
-        relatedQuery.push({ phone_number: patient.phone_number.trim() });
-      }
-
-      try {
-        const relatedUsers = await User.find({ $or: relatedQuery }).select('id email phone_number full_name').lean();
-        for (const u of relatedUsers) {
-          if (u.id && !relatedPatientIds.includes(u.id)) relatedPatientIds.push(u.id);
-          if (u.email && !relatedEmails.some(e => e.toLowerCase() === u.email.trim().toLowerCase())) {
-            relatedEmails.push(u.email.trim());
-          }
-          if (u.phone_number && !relatedPhones.includes(u.phone_number.trim())) {
-            relatedPhones.push(u.phone_number.trim());
-          }
-        }
-      } catch (userLookupErr) {
-        console.warn('[Get Patient Appointments] Related user lookup warning:', userLookupErr.message);
-      }
-    }
-
-    // Build query - match by all related patient IDs, emails, phone numbers, or clinician bookings for patient's name
-    const patientFilters = [{ patient_id: { $in: relatedPatientIds } }];
-
-    for (const em of relatedEmails) {
-      patientFilters.push({ "formData.patientEmail": new RegExp(`^${em}$`, "i") });
-    }
-    for (const ph of relatedPhones) {
-      patientFilters.push({ "formData.patientPhone": ph });
-    }
-
-    if (patient?.full_name && patient.full_name.trim().length >= 4) {
-      const escapedName = patient.full_name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      patientFilters.push({
-        $and: [
-          { "formData.patientName": new RegExp(`^${escapedName}$`, "i") },
-          {
-            $or: [
-              { "formData.bookedByClinician": true },
-              { "formData.identificationNumber": { $exists: true, $ne: "" } },
-              { "formData.referralId": { $exists: true, $ne: "" } },
-              { referralId: { $exists: true, $ne: "" } }
-            ]
-          }
-        ]
-      });
+    // If patient has an email, also include guest bookings created with this exact email
+    if (patient?.email && patient.email.trim()) {
+      const escapedEmail = patient.email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      patientFilters.push({ "formData.patientEmail": new RegExp(`^${escapedEmail}$`, "i") });
     }
 
     if (explicitRefId) {
@@ -1356,27 +1309,31 @@ const getPatientAppointments = async (req, res) => {
       .maxTimeMS(10000)
       .lean(); // Use lean() for performance since we don't need Mongoose document methods on the list
 
-    // Auto-Reconcile: Check for any clinician referrals in the shared Referral collection
-    // for this patient's email, phone number, name, or explicit referral ID
+    // Auto-Reconcile: Check for clinician referrals for THIS patient's verified email or explicit referral ID ONLY
     try {
       const ReferralModel = mongoose.models.Referral || mongoose.model("Referral", new mongoose.Schema({}, { strict: false }));
       const refFilters = [];
-      for (const em of relatedEmails) {
-        refFilters.push({ patientEmail: new RegExp(`^${em}$`, "i") });
+
+      if (patient?.email && patient.email.trim()) {
+        const escapedEmail = patient.email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        refFilters.push({ patientEmail: new RegExp(`^${escapedEmail}$`, "i") });
       }
-      for (const ph of relatedPhones) {
-        refFilters.push({ patientPhone: ph });
-      }
-      if (patient?.full_name && patient.full_name.trim().length >= 4) {
-        const escapedName = patient.full_name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        refFilters.push({ patientName: new RegExp(`^${escapedName}$`, "i") });
-      }
+
       if (explicitRefId) {
         refFilters.push({ referralId: explicitRefId });
       }
+
       if (refFilters.length > 0) {
         const referrals = await ReferralModel.find({ $or: refFilters }).lean();
         for (const ref of referrals) {
+          const emailMatches = patient?.email && ref.patientEmail &&
+            patient.email.trim().toLowerCase() === ref.patientEmail.trim().toLowerCase();
+          const isExplicitClaim = explicitRefId && ref.referralId === explicitRefId;
+
+          if (!emailMatches && !isExplicitClaim) {
+            continue;
+          }
+
           const alreadyInList = appointments.some((a) =>
             (ref.referralId && (a.formData?.referralId === ref.referralId || a.formData?.identificationNumber === ref.referralId)) ||
             (ref.patientAppointmentId && a.id === ref.patientAppointmentId) ||
@@ -1394,11 +1351,17 @@ const getPatientAppointments = async (req, res) => {
             }).lean();
 
             if (existingInDb) {
-              if (existingInDb.patient_id !== patientId) {
-                Appointment.updateOne({ id: existingInDb.id }, { $set: { patient_id: patientId } }).catch(() => {});
-                existingInDb.patient_id = patientId;
+              const existingEmailMatches = existingInDb.formData?.patientEmail &&
+                patient?.email &&
+                existingInDb.formData.patientEmail.trim().toLowerCase() === patient.email.trim().toLowerCase();
+
+              if (!existingInDb.patient_id || existingInDb.patient_id === 'guest' || existingEmailMatches || isExplicitClaim) {
+                if (existingInDb.patient_id !== patientId) {
+                  Appointment.updateOne({ id: existingInDb.id }, { $set: { patient_id: patientId } }).catch(() => {});
+                  existingInDb.patient_id = patientId;
+                }
+                appointments.push(existingInDb);
               }
-              appointments.push(existingInDb);
             } else {
               const newApptId = nanoid(10);
               const scanName = ref.serviceName || (ref.scanType ? `${ref.scanType}${ref.bodyPart ? ` (${ref.bodyPart})` : ''}` : 'Diagnostic Scan');
@@ -1599,9 +1562,16 @@ const getPatientAppointments = async (req, res) => {
       await Promise.allSettled(verificationPromises);
     }
 
-    // Ensure all returned appointments have their patient_id consolidated to active patient
+    // Only consolidate guest appointments that have this patient's exact verified email
     for (const appt of appointments) {
-      if (appt && appt.id && appt.patient_id !== patientId) {
+      if (
+        appt &&
+        appt.id &&
+        appt.patient_id !== patientId &&
+        patient?.email &&
+        appt.formData?.patientEmail &&
+        appt.formData.patientEmail.trim().toLowerCase() === patient.email.trim().toLowerCase()
+      ) {
         Appointment.updateOne({ id: appt.id }, { $set: { patient_id: patientId } }).catch(() => {});
         appt.patient_id = patientId;
       }
