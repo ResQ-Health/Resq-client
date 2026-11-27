@@ -97,6 +97,7 @@ describe('ProfileMenu', () => {
         fireEvent.click(logoutButton)
 
         expect(mockLogout).toHaveBeenCalled()
+        expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true })
         expect(mockOnClose).toHaveBeenCalled()
     })
 

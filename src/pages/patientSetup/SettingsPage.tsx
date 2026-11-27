@@ -37,7 +37,7 @@ export default function SettingsPage() {
 
     const handleLogout = () => {
         logout();
-        window.location.href = 'https://resqhealth.africa';
+        navigate('/login', { replace: true });
     };
 
     const handleCloseAccount = () => {

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '../config/api';
 import { toast } from 'react-hot-toast';
+import type { ProviderItem } from './providerService';
 
 export interface FavoriteProvider {
     provider_id: string;
@@ -461,6 +462,19 @@ export const useUploadProfilePicture = () => {
         onError: () => {
             toast.error('Failed to upload profile picture');
         },
+    });
+};
+
+export const useFavoriteProviders = () => {
+    return useQuery({
+        queryKey: ['favorites'],
+        queryFn: async () => {
+            const response = await apiClient.get<{
+                data: { favorite_providers: ProviderItem[] };
+            }>(API_ENDPOINTS.PATIENT.FAVORITES.GET_ALL);
+            return response.data.data.favorite_providers;
+        },
+        enabled: !!localStorage.getItem('authToken'),
     });
 };
 
