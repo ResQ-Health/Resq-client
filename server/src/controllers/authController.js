@@ -1054,48 +1054,15 @@ const getUserProfile = async (req, res) => {
 
                             let services = [];
 
-                            if (provider.services && Array.isArray(provider.services) && provider.services.length > 0) {
-                                // Filter out invalid ObjectIds and convert to ObjectId instances
-                                const validServiceIds = provider.services
-                                    .filter(serviceId => {
-                                        // Skip null, undefined, or non-string/non-ObjectId values
-                                        if (!serviceId) return false;
-
-                                        // Handle both string and ObjectId types
-                                        let idString;
-                                        if (serviceId instanceof mongoose.Types.ObjectId) {
-                                            idString = serviceId.toString();
-                                        } else if (typeof serviceId === 'string') {
-                                            idString = serviceId;
-                                        } else {
-                                            return false;
-                                        }
-
-                                        // Check if it's a valid ObjectId (24 hex characters and valid format)
-                                        return mongoose.Types.ObjectId.isValid(idString) &&
-                                            idString.length === 24 &&
-                                            /^[0-9a-fA-F]{24}$/.test(idString);
-                                    })
-                                    .map(serviceId => {
-                                        // Convert to ObjectId if it's a string, otherwise return as-is
-                                        if (typeof serviceId === 'string') {
-                                            return new mongoose.Types.ObjectId(serviceId);
-                                        }
-                                        return serviceId instanceof mongoose.Types.ObjectId
-                                            ? serviceId
-                                            : new mongoose.Types.ObjectId(serviceId);
-                                    });
-
-                                // Populate only valid ObjectIds with lean() for better performance
-                                if (validServiceIds.length > 0) {
-                                    try {
-                                        services = await Service.find({
-                                            _id: { $in: validServiceIds }
-                                        }).select('-__v').lean();
-                                    } catch (serviceError) {
-                                        services = [];
-                                    }
-                                }
+                            try {
+                                services = await Service.find({
+                                    $or: [
+                                        { provider_id: provider.id },
+                                        { id: { $in: Array.isArray(provider.services) ? provider.services : [] } }
+                                    ]
+                                }).select('-__v').lean();
+                            } catch (serviceError) {
+                                services = [];
                             }
 
                             return {
@@ -1932,8 +1899,14 @@ const toggleFavoriteProvider = async (req, res) => {
             });
         }
 
-        // Find provider by custom id
-        const provider = await Provider.findOne({ id: provider_id });
+        // Find provider by custom id or _id
+        const isObjectId = mongoose.Types.ObjectId.isValid(provider_id);
+        const provider = await Provider.findOne({
+            $or: [
+                { id: provider_id },
+                ...(isObjectId ? [{ _id: provider_id }] : [])
+            ]
+        });
         if (!provider) {
             return res.status(404).json({
                 success: false,
@@ -1944,14 +1917,22 @@ const toggleFavoriteProvider = async (req, res) => {
         // Check if provider is already in favorites
         const providerObjectId = provider._id;
         const isFavorite = user.favorite_providers && user.favorite_providers.some(
-            favId => favId.toString() === providerObjectId.toString()
+            favId => favId && (
+                favId.toString() === providerObjectId.toString() ||
+                favId.toString() === provider.id ||
+                (favId._id && favId._id.toString() === providerObjectId.toString())
+            )
         );
 
         let action;
         if (isFavorite) {
             // Remove from favorites
             user.favorite_providers = user.favorite_providers.filter(
-                favId => favId.toString() !== providerObjectId.toString()
+                favId => favId && (
+                    favId.toString() !== providerObjectId.toString() &&
+                    favId.toString() !== provider.id &&
+                    (!favId._id || favId._id.toString() !== providerObjectId.toString())
+                )
             );
             action = 'removed';
         } else {
@@ -2001,15 +1982,12 @@ const getFavoriteProviders = async (req, res) => {
     try {
         const userId = req.user.id;
 
-        // Find user - use lean() for better performance
+        // Find user - populate favorite_providers without nested services populate
+        // (nested populate triggers Mongoose CastError because provider.services contains nanoid strings)
         const user = await User.findOne({ id: userId })
             .populate({
                 path: 'favorite_providers',
-                select: '-fcm_token -notification_settings -__v',
-                populate: {
-                    path: 'services',
-                    select: '-__v'
-                }
+                select: '-fcm_token -notification_settings -__v'
             })
             .lean();
 
@@ -2028,7 +2006,40 @@ const getFavoriteProviders = async (req, res) => {
             });
         }
 
-        const favoriteProviders = user.favorite_providers || [];
+        const rawFavoriteProviders = user.favorite_providers || [];
+        // Filter out null / deleted providers
+        const validProviders = rawFavoriteProviders.filter(
+            provider => provider && typeof provider === 'object' && provider.id
+        );
+
+        // Fetch services for all favorite providers safely by provider_id or custom string IDs
+        const providerIds = validProviders.map(p => p.id).filter(Boolean);
+        const allServiceIds = validProviders.flatMap(p => Array.isArray(p.services) ? p.services : []).filter(Boolean);
+
+        let servicesList = [];
+        if (providerIds.length > 0 || allServiceIds.length > 0) {
+            try {
+                servicesList = await Service.find({
+                    $or: [
+                        { provider_id: { $in: providerIds } },
+                        { id: { $in: allServiceIds } }
+                    ]
+                }).select('-__v').lean();
+            } catch (serviceErr) {
+                console.warn('[Get Favorite Providers] Service lookup warning:', serviceErr.message);
+                servicesList = [];
+            }
+        }
+
+        const favoriteProviders = validProviders.map(provider => {
+            const providerServices = servicesList.filter(s =>
+                s.provider_id === provider.id || (Array.isArray(provider.services) && provider.services.includes(s.id))
+            );
+            return {
+                ...provider,
+                services: providerServices
+            };
+        });
 
         res.json({
             success: true,
@@ -2072,8 +2083,14 @@ const getFavoriteProviderStatus = async (req, res) => {
             });
         }
 
-        // Find provider by custom id
-        const provider = await Provider.findOne({ id: providerId });
+        // Find provider by custom id or _id
+        const isObjectId = mongoose.Types.ObjectId.isValid(providerId);
+        const provider = await Provider.findOne({
+            $or: [
+                { id: providerId },
+                ...(isObjectId ? [{ _id: providerId }] : [])
+            ]
+        });
         if (!provider) {
             return res.status(404).json({
                 success: false,
@@ -2084,7 +2101,11 @@ const getFavoriteProviderStatus = async (req, res) => {
         // Check if provider is in favorites
         const providerObjectId = provider._id;
         const isFavorite = user.favorite_providers && user.favorite_providers.some(
-            favId => favId.toString() === providerObjectId.toString()
+            favId => favId && (
+                favId.toString() === providerObjectId.toString() ||
+                favId.toString() === provider.id ||
+                (favId._id && favId._id.toString() === providerObjectId.toString())
+            )
         );
 
         res.json({
