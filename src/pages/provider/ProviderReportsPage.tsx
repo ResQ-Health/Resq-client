@@ -154,7 +154,7 @@ const ProviderReportsPage: React.FC = () => {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[700px] text-sm">
               <thead className="bg-gray-50/60 text-gray-500">
                 <tr>
                   <th className="px-6 py-4 font-medium text-left">Category</th>

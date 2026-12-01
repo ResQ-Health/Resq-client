@@ -448,7 +448,7 @@ export const ServiceDeliveryPage: React.FC = () => {
       <div className="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
               <span>Clinical Operations</span>
               <span>•</span>
               <span className="text-[#06202E] font-bold">Diagnostic Delivery Pipeline</span>
@@ -491,14 +491,14 @@ export const ServiceDeliveryPage: React.FC = () => {
               title="Download filtered run sheet as CSV"
             >
               <FaDownload className="w-3 h-3 text-gray-500" />
-              <span className="hidden sm:inline">Export CSV</span>
+              <span>Export CSV</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* 2. OPERATIONAL MILESTONE BAROMETER (KPI STRIP) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         {/* KPI 1: Scheduled / Check-In */}
         <button
           type="button"
@@ -625,8 +625,8 @@ export const ServiceDeliveryPage: React.FC = () => {
       {/* 3. MAIN WORKFLOW CONTAINER */}
       <div className="bg-white rounded-2xl border border-gray-200/90 shadow-sm overflow-hidden">
         {/* Stage Navigation Segmented Bar */}
-        <div className="border-b border-gray-100 px-4 sm:px-6 pt-3 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
+        <div className="border-b border-gray-100 px-4 sm:px-6 pt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
             {[
               { id: 'all', label: 'All Bookings', count: stats.total },
               { id: 'active', label: 'Active Pipeline', count: stats.scheduled + stats.inProgress + stats.reportProcessing + stats.reportReady },
@@ -832,7 +832,7 @@ export const ServiceDeliveryPage: React.FC = () => {
                 <div key={apt.id} className="p-5 hover:bg-slate-50/70 transition-colors">
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                     {/* Patient & Examination Info */}
-                    <div className="flex items-start gap-3.5 min-w-[300px] flex-1">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       <div
                         onClick={() => {
                           setActiveModalAppointment(apt);
@@ -923,7 +923,7 @@ export const ServiceDeliveryPage: React.FC = () => {
 
                     {/* Visual 6-Stage Clinical Stepper */}
                     <div className="w-full xl:w-[480px] shrink-0 py-1">
-                      <div className="grid grid-cols-6 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                         {LINEAR_STAGES.map((st, sIdx) => {
                           const isDone = !isBranch && currentIndex >= 0 && sIdx < currentIndex;
                           const isCur = !isBranch && currentIndex === sIdx;

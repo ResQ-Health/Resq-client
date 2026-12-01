@@ -4,7 +4,7 @@ const Footer = () => {
     return (
         <footer className="bg-[#0F1C26] text-white w-full">
             {/* Top Section - Main Content */}
-            <div className="w-full max-w-[1440px] mx-auto px-16 py-12">
+            <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-16 py-12">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-[21px]">
                     {/* Left Half - Branding and Social Media */}
                     <div className="space-y-6">
@@ -91,7 +91,7 @@ const Footer = () => {
                         <div className="space-y-3">
                             <h3 className="font-bold text-sm lg:text-base">Contact</h3>
                             <ul className="space-y-2 text-xs lg:text-sm">
-                                <li><a href="mailto:Hello@resqhealthafrica.com" className="hover:opacity-80 transition-opacity">Hello@resqhealthafrica.com</a></li>
+                                <li><a href="mailto:Hello@resqhealthafrica.com" className="hover:opacity-80 transition-opacity [overflow-wrap:anywhere]">Hello@resqhealthafrica.com</a></li>
                                 <li><a href="tel:+234707277983" className="hover:opacity-80 transition-opacity">+234707277983</a></li>
                             </ul>
                         </div>

@@ -256,7 +256,7 @@ const DeliveryStatusSection: React.FC<DeliveryStatusSectionProps> = ({ appointme
 
       {/* Branch Alert if no-show or cancelled */}
       {isBranch && (
-        <div className={`p-3 rounded-lg border my-2 flex items-center gap-2.5 text-xs ${
+        <div className={`p-3 rounded-lg border my-2 flex flex-wrap items-center gap-2.5 text-xs ${
           currentStatus === 'no-show' ? 'bg-orange-50 border-orange-200 text-orange-900' : 'bg-red-50 border-red-200 text-red-900'
         }`}>
           <FaExclamationTriangle className="w-4 h-4 shrink-0" />
@@ -1148,11 +1148,11 @@ const ProviderCalendarPage: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-[#F9FAFB] space-y-6 pt-6">
 
-      <div className="px-8 pb-8 flex-1 flex flex-col">
+      <div className="min-w-0 lg:px-8 pb-8 flex-1 flex flex-col">
         {/* Calendar Controls */}
-        <div className="flex flex-wrap items-center justify-between mb-6 gap-4">
+        <div className="relative flex flex-wrap items-center justify-between mb-6 gap-4">
           <div className="flex items-center gap-4">
-            <span className="text-xl font-semibold text-[#16202E] min-w-[140px]">
+            <span className="text-lg font-semibold text-[#16202E] sm:min-w-[140px] sm:text-xl">
               {view === 'Day'
                 ? format(currentDate, 'MMMM d, yyyy')
                 : format(currentDate, 'MMMM yyyy')
@@ -1181,7 +1181,7 @@ const ProviderCalendarPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex bg-gray-100 p-1 rounded-lg">
+            <div className="flex flex-wrap bg-gray-100 p-1 rounded-lg">
               {(['Day', 'Week', 'Month', 'Appointments'] as ViewType[]).map((v) => (
                 <button
                   key={v}
@@ -1228,7 +1228,7 @@ const ProviderCalendarPage: React.FC = () => {
                 Export
               </button>
             </div>
-            <div className="relative">
+            <div className="sm:relative">
               <button
                 onClick={() => setIsFilterOpen(!isFilterOpen)}
                 className={`flex items-center gap-2 text-sm font-medium transition-colors ${filterStatus !== 'all' || filterDateFrom || filterDateTo
@@ -1245,7 +1245,7 @@ const ProviderCalendarPage: React.FC = () => {
 
               {/* Filter Dropdown */}
               {isFilterOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-xl border border-gray-200 z-50 p-4">
+                <div className="absolute inset-x-0 top-full mt-2 sm:left-auto sm:right-0 sm:top-auto sm:w-72 bg-white rounded-lg shadow-xl border border-gray-200 z-50 p-4">
                   <div className="space-y-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
@@ -1314,7 +1314,7 @@ const ProviderCalendarPage: React.FC = () => {
             <div className="flex-1 overflow-y-auto">
               <div className="min-w-full">
                 {/* Table Header */}
-                <div className="grid grid-cols-12 gap-4 border-b border-gray-100 bg-gray-50 px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider sticky top-0 z-10">
+                <div className="hidden lg:grid grid-cols-12 gap-4 border-b border-gray-100 bg-gray-50 px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider sticky top-0 z-10">
                   <div className="col-span-3">Patient</div>
                   <div className="col-span-3">Service</div>
                   <div className="col-span-3">Date & Time</div>
@@ -1339,25 +1339,25 @@ const ProviderCalendarPage: React.FC = () => {
                         >
                           <div
                             onClick={(e) => toggleExpansion(e, apt.id)}
-                            className="grid grid-cols-12 gap-4 px-6 py-4 cursor-pointer items-center"
+                            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 py-4 cursor-pointer items-center lg:grid-cols-12 lg:gap-4 lg:px-6"
                           >
-                            <div className="col-span-3 flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-[#E7E1FF] flex items-center justify-center text-[#16202E] font-medium text-xs">
+                            <div className="flex min-w-0 items-center gap-3 break-words lg:col-span-3">
+                              <div className="w-8 h-8 shrink-0 rounded-full bg-[#E7E1FF] flex items-center justify-center text-[#16202E] font-medium text-xs">
                                 {(apt.patient.fullName || 'PT').substring(0, 2).toUpperCase()}
                               </div>
-                              <div>
+                              <div className="min-w-0">
                                 <p className="text-sm font-medium text-[#16202E]">{apt.patient.fullName}</p>
                                 <p className="text-xs text-gray-500">{apt.patient.phone}</p>
                               </div>
                             </div>
-                            <div className="col-span-3 text-sm text-gray-700 font-medium">
+                            <div className="col-span-full break-words text-sm text-gray-700 font-medium lg:col-span-3">
                               {apt.service}
                             </div>
-                            <div className="col-span-3">
+                            <div className="col-span-full lg:col-span-3">
                               <p className="text-sm text-[#16202E]">{format(apt.date, 'MMM d, yyyy')}</p>
                               <p className="text-xs text-gray-500">{apt.time} - {apt.endTime}</p>
                             </div>
-                            <div className="col-span-2">
+                            <div className="lg:col-span-2">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${apt.status.toLowerCase() === 'confirmed' ? 'bg-green-100 text-green-800' :
                                 apt.status.toLowerCase() === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                                   apt.status.toLowerCase() === 'rejected' || apt.status.toLowerCase() === 'cancelled' ? 'bg-red-100 text-red-800' :
@@ -1366,8 +1366,8 @@ const ProviderCalendarPage: React.FC = () => {
                                 {apt.status}
                               </span>
                             </div>
-                            <div className="col-span-1 text-right">
-                              <button className="text-gray-400 hover:text-[#16202E]">
+                            <div className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto">
+                              <button type="button" aria-expanded={isExpanded} aria-label={isExpanded ? "Hide appointment details" : "Show appointment details"} className="p-2 text-gray-400 hover:text-[#16202E]">
                                 {isExpanded ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
                               </button>
                             </div>
@@ -1390,7 +1390,7 @@ const ProviderCalendarPage: React.FC = () => {
             </div>
 
             {/* Pagination Controls */}
-            <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+            <div className="px-4 sm:px-6 py-4 border-t border-gray-200 bg-gray-50 flex flex-wrap gap-2 items-center justify-between">
               <div className="text-sm text-gray-700">
                 Page <span className="font-medium">{listPage}</span> of <span className="font-medium">{totalPages}</span>
               </div>
@@ -1416,9 +1416,9 @@ const ProviderCalendarPage: React.FC = () => {
           <div className="flex-1 bg-transparent flex flex-col min-h-0">
             {/* Days Header */}
             {view !== 'Day' && (
-              <div className="grid grid-cols-7 gap-4 mb-4">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2 lg:gap-4 mb-2 lg:mb-4">
                 {daysOfWeek.map(day => (
-                  <div key={day} className="text-sm font-medium text-gray-500 pl-1">
+                  <div key={day} className="text-center text-[11px] sm:text-sm font-medium text-gray-500 lg:text-left lg:pl-1">
                     {day}
                   </div>
                 ))}
@@ -1426,7 +1426,7 @@ const ProviderCalendarPage: React.FC = () => {
             )}
 
             {/* Days Grid */}
-            <div className={`grid gap-4 auto-rows-fr flex-1 ${view === 'Day' ? 'grid-cols-1' : 'grid-cols-7'
+            <div className={`grid gap-1 sm:gap-2 lg:gap-4 auto-rows-fr flex-1 ${view === 'Day' ? 'grid-cols-1' : 'grid-cols-7'
               }`}>
               {calendarDays.map((day, idx) => {
                 const isCurrentMonth = isSameMonth(day, currentDate);
@@ -1443,14 +1443,14 @@ const ProviderCalendarPage: React.FC = () => {
                   <div
                     key={day.toString()}
                     onClick={() => setSelectedDate(day)}
-                    className={`rounded-xl p-3 flex flex-col border border-transparent cursor-pointer transition-colors overflow-hidden ${view === 'Day'
+                    className={`min-w-0 rounded-xl p-1 lg:p-3 flex flex-col border border-transparent cursor-pointer transition-colors overflow-hidden ${view === 'Day'
                       ? 'bg-white h-full'
-                      : !isCurrentMonth ? 'bg-gray-100' : 'bg-white hover:border-gray-200 min-h-[140px]'
+                      : !isCurrentMonth ? 'bg-gray-100' : 'bg-white hover:border-gray-200 min-h-[44px] lg:min-h-[140px]'
                       }`}
                   >
-                    <div className="flex justify-between items-start mb-2">
+                    <div className="flex justify-between items-start mb-1 lg:mb-2">
                       <span
-                        className={`text-sm font-medium w-7 h-7 flex items-center justify-center rounded-md transition-colors ${isCurrentDay
+                        className={`text-xs sm:text-sm font-medium w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors ${isCurrentDay
                           ? 'bg-[#06202E] text-white'
                           : isSelected && view !== 'Day'
                             ? 'bg-gray-200 text-[#16202E]'
@@ -1464,7 +1464,14 @@ const ProviderCalendarPage: React.FC = () => {
                       )}
                     </div>
 
-                    <div className={`flex flex-col gap-1.5 flex-1 ${view === 'Day' ? 'overflow-y-auto' : ''}`}>
+                    {view !== 'Day' && dayApts.length > 0 && (
+                      <button type="button" onClick={(event) => handleShowMore(event, day)}
+                        className="rounded bg-blue-50 py-0.5 text-xs font-semibold text-blue-700 lg:hidden"
+                        aria-label={dayApts.length + ' appointments on ' + format(day, 'MMM d')}>
+                        {dayApts.length}
+                      </button>
+                    )}
+                    <div className={`${view === 'Day' ? 'flex' : 'hidden lg:flex'} flex-col gap-1.5 flex-1 ${view === 'Day' ? 'overflow-y-auto' : ''}`}>
                       {visibleApts.length > 0 ? (
                         <>
                           {visibleApts.map((apt) => {

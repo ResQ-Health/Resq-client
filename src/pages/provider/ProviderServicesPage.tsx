@@ -72,16 +72,16 @@ function CreateServiceModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6"
+      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="w-full max-w-[760px] bg-white rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-[760px] bg-white rounded-xl shadow-2xl max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-10 py-8">
+        <div className="flex items-center justify-between gap-2 px-4 py-4 sm:px-10 sm:py-8">
           <div className="flex items-center gap-4">
             <button
               onClick={onClose}
@@ -107,7 +107,7 @@ function CreateServiceModal({
           </button>
         </div>
 
-        <div className="px-10 pb-10">
+        <div className="px-4 pb-6 sm:px-10 sm:pb-10">
           <p className="text-sm font-medium text-[#16202E] mb-6">Service details</p>
 
           <div className="space-y-6">
@@ -131,7 +131,7 @@ function CreateServiceModal({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               <div>
                 <label className="block text-sm text-gray-600 mb-2">Duration</label>
                 <div className="relative">
@@ -270,13 +270,13 @@ const ProviderServicesPage: React.FC = () => {
   };
 
   return (
-    <div className="h-[calc(100vh-64px-64px)] flex bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100vh-64px-64px)] bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
       {/* Left panel */}
-      <aside className="w-[320px] border-r border-gray-100 bg-white">
-        <div className="p-8">
+      <aside className="w-full border-b border-gray-100 bg-white lg:w-[280px] lg:shrink-0 lg:border-b-0 lg:border-r xl:w-[320px]">
+        <div className="p-4 sm:p-6 xl:p-8">
           <h2 className="text-xl font-semibold text-[#16202E]">Services &amp; Categories</h2>
 
-          <div className="mt-8">
+          <div className="mt-4 lg:mt-8">
             <button
               type="button"
               onClick={() => setIsServicesExpanded((v) => !v)}
@@ -289,7 +289,7 @@ const ProviderServicesPage: React.FC = () => {
             </button>
 
             {isServicesExpanded && (
-              <div className="mt-4 space-y-2">
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:block lg:space-y-2">
                 {categories.map((c) => {
                   const active = c.value === selectedCategoryValue;
                   const count = categoryCounts[c.value.toLowerCase()] || 0;
@@ -313,7 +313,7 @@ const ProviderServicesPage: React.FC = () => {
                     setEditingService(undefined);
                     setIsCreateOpen(true);
                   }}
-                  className="mt-4 w-full flex items-center gap-3 text-gray-500 hover:text-[#16202E] px-2 py-2"
+                  className="col-span-full mt-2 w-full flex items-center gap-3 text-gray-500 hover:text-[#16202E] px-2 py-2"
                 >
                   <FaPlus size={12} />
                   <span className="text-sm">New service</span>
@@ -325,8 +325,8 @@ const ProviderServicesPage: React.FC = () => {
       </aside>
 
       {/* Right panel */}
-      <section className="flex-1 bg-white overflow-y-auto">
-        <div className="p-8">
+      <section className="min-w-0 flex-1 bg-white lg:overflow-y-auto">
+        <div className="p-4 sm:p-6 xl:p-8">
           <h3 className="text-lg font-semibold text-[#16202E] mb-6">
             {selectedCategory ? selectedCategory.name : 'Services'}
           </h3>
@@ -340,8 +340,8 @@ const ProviderServicesPage: React.FC = () => {
               {visibleServices.map((s) => (
                 <div key={s.id || s._id} className="relative bg-white border border-gray-200 rounded-lg">
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-green-500 rounded-l-lg" />
-                  <div className="flex items-center justify-between px-6 py-5">
-                    <div>
+                  <div className="flex items-start justify-between gap-2 px-4 py-4 sm:px-6 sm:py-5">
+                    <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold text-[#16202E]">{s.name}</p>
                       <p className="text-xs text-gray-500 mt-2">
                         {s.duration || ''} mins <span className="mx-2">·</span> {formatNaira(s.price)}

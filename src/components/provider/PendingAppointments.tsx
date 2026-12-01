@@ -50,7 +50,7 @@ const PendingAppointments: React.FC = () => {
 
     return (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex flex-wrap justify-between items-center gap-4">
+            <div className="relative p-4 sm:p-6 border-b border-gray-100 flex flex-wrap justify-between items-center gap-4">
                 <div className="flex items-center gap-3">
                     <div className="p-2 bg-orange-50 text-orange-600 rounded-lg">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -74,7 +74,7 @@ const PendingAppointments: React.FC = () => {
                         <IoRefreshOutline className={`w-5 h-5 ${isRefetching ? 'animate-spin' : ''}`} />
                     </button>
 
-                    <div className="relative">
+                    <div className="sm:relative">
                         <button
                             onClick={() => setFilterOpen(!filterOpen)}
                             className={`flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${dateFilter ? 'border-[#16202E] text-[#16202E] bg-gray-50' : 'border-gray-200 text-gray-600 hover:border-gray-300'
@@ -87,7 +87,7 @@ const PendingAppointments: React.FC = () => {
                         {filterOpen && (
                             <>
                                 <div className="fixed inset-0 z-10" onClick={() => setFilterOpen(false)}></div>
-                                <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-gray-100 z-20 p-4">
+                                <div className="absolute left-4 right-4 top-full mt-2 sm:left-auto sm:right-0 sm:top-auto sm:w-64 bg-white rounded-xl shadow-xl border border-gray-100 z-20 p-4">
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
                                     <input
                                         type="date"
@@ -122,8 +122,8 @@ const PendingAppointments: React.FC = () => {
                         <p className="text-gray-500 text-sm">All caught up! New requests will appear here.</p>
                     </div>
                 ) : (
-                    <table className="w-full text-left border-collapse">
-                        <thead>
+                    <table role="table" className="block w-full text-left border-collapse lg:table">
+                        <thead className="hidden lg:table-header-group">
                             <tr className="bg-gray-50/50 border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 font-medium">
                                 <th className="px-6 py-4">S/N</th>
                                 <th className="px-6 py-4">Patient</th>
@@ -133,7 +133,7 @@ const PendingAppointments: React.FC = () => {
                                 <th className="px-6 py-4 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-50">
+                        <tbody role="rowgroup" className="block divide-y divide-gray-100 lg:table-row-group">
                             {pendingAppointments.map((apt: ProviderAppointment, index: number) => {
                                 // Determine patient name (check forWhom logic or fallback)
                                 const isOther = apt.formData?.forWhom === 'Other';
@@ -144,23 +144,26 @@ const PendingAppointments: React.FC = () => {
                                 const patientPhone = apt.formData?.patientPhone;
 
                                 return (
-                                    <tr key={apt.id} className="hover:bg-gray-50/30 transition-colors group">
-                                        <td className="px-6 py-4">
+                                    <tr key={apt.id} role="row" className="block px-4 py-4 hover:bg-gray-50/30 transition-colors group lg:table-row lg:p-0">
+                                        <td role="cell" className="hidden lg:table-cell py-1.5 lg:table-cell lg:px-6 lg:py-4">
                                             <span className="text-sm text-gray-500 font-medium whitespace-nowrap">{index + 1}</span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td role="cell" className="block break-words py-1.5 lg:table-cell lg:px-6 lg:py-4">
+                                            <span className="mb-1 block text-xs font-medium text-gray-500 lg:hidden">Patient</span>
                                             <div>
                                                 <p className="font-medium text-[#16202E]">{patientName || 'Unknown'}</p>
                                                 <p className="text-xs text-gray-500">{patientEmail || 'No email'}</p>
                                                 {patientPhone && <p className="text-xs text-gray-400">{patientPhone}</p>}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td role="cell" className="block py-1.5 lg:table-cell lg:px-6 lg:py-4">
+                                            <span className="mb-1 block text-xs font-medium text-gray-500 lg:hidden">Service</span>
                                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
                                                 {apt.service_name}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td role="cell" className="block py-1.5 lg:table-cell lg:px-6 lg:py-4">
+                                            <span className="mb-1 block text-xs font-medium text-gray-500 lg:hidden">Date & Time</span>
                                             <div className="text-sm text-gray-900">
                                                 {format(parseISO(apt.appointment_date), 'MMM d, yyyy')}
                                             </div>
@@ -168,7 +171,8 @@ const PendingAppointments: React.FC = () => {
                                                 {apt.start_time} - {apt.end_time}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td role="cell" className="block py-1.5 lg:table-cell lg:px-6 lg:py-4">
+                                            <span className="mb-1 block text-xs font-medium text-gray-500 lg:hidden">Payment</span>
                                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${apt.payment?.status === 'paid' || apt.payment?.status === 'completed'
                                                 ? 'bg-green-50 text-green-700'
                                                 : 'bg-gray-100 text-gray-600'
@@ -176,12 +180,12 @@ const PendingAppointments: React.FC = () => {
                                                 {apt.payment?.status === 'paid' || apt.payment?.status === 'completed' ? 'Paid' : 'Unpaid'}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
+                                        <td role="cell" className="block lg:text-right py-1.5 lg:table-cell lg:px-6 lg:py-4">
+                                            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                                                 <button
                                                     onClick={() => handleAction(apt.id, 'grant')}
                                                     disabled={updateStatusMutation.isPending}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2.5 lg:py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                 >
                                                     {updateStatusMutation.isPending ? (
                                                         <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -193,7 +197,7 @@ const PendingAppointments: React.FC = () => {
                                                 <button
                                                     onClick={() => handleAction(apt.id, 'reject')}
                                                     disabled={updateStatusMutation.isPending}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 hover:bg-red-50 hover:text-red-600 hover:border-red-100 text-gray-600 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2.5 lg:py-1.5 bg-white border border-gray-200 hover:bg-red-50 hover:text-red-600 hover:border-red-100 text-gray-600 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                                 >
                                                     {updateStatusMutation.isPending ? null : (
                                                         <IoCloseCircleOutline className="w-4 h-4" />
