@@ -230,7 +230,7 @@ const ProviderSupportPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 sm:gap-6">
         <div>
           <h2 className="text-2xl font-semibold text-[#16202E]">Support</h2>
           <p className="text-sm text-gray-500">
@@ -647,7 +647,7 @@ const ProviderSupportPage: React.FC = () => {
       {showCreateTicket && (
         <div className="fixed inset-0 z-[300] bg-black/40 flex items-center justify-center p-4" onClick={() => setShowCreateTicket(false)}>
           <div
-            className="w-full max-w-[720px] bg-white rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-[720px] max-h-[90dvh] bg-white rounded-2xl shadow-2xl overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">

@@ -4,7 +4,7 @@ import { FaRegCalendarAlt, FaStar, FaCog, FaChevronLeft, FaChevronRight, FaPlus 
 import { MdDashboard, MdPayment, MdMedicalServices, MdOutlineSupportAgent, MdPeople, MdPendingActions } from 'react-icons/md';
 import { TbReport, TbTruckDelivery } from 'react-icons/tb';
 import { IoNotificationsOutline } from 'react-icons/io5';
-import { FiLogOut, FiSearch } from 'react-icons/fi';
+import { FiLogOut, FiMenu, FiSearch, FiX } from 'react-icons/fi';
 import { useAuth } from '../contexts/AuthContext';
 import { useProviderSearch } from '../contexts/ProviderSearchContext';
 import { usePendingAppointments } from '../services/providerService';
@@ -28,6 +28,22 @@ const ProviderLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const { searchQuery, setSearchQuery, isSearching } = useProviderSearch();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isMenuOpen]);
+
   const isOverviewPage = location.pathname === '/provider/dashboard';
   const isPatientsPage = location.pathname === '/provider/patients';
 
@@ -41,23 +57,32 @@ const ProviderLayout: React.FC = () => {
 
   return (
     <div className="flex h-screen bg-[#F9FAFB]">
+      {isMenuOpen && (
+        <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setIsMenuOpen(false)} aria-hidden="true" />
+      )}
       {/* Sidebar */}
       <aside
-        className={`${isCollapsed ? 'w-20' : 'w-64'} bg-white border-r border-gray-200 flex flex-col fixed h-full z-20 transition-all duration-300 ease-in-out`}
+        id="provider-navigation"
+        className={`${isMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'} lg:visible lg:translate-x-0 w-64 ${isCollapsed ? 'lg:w-20' : ''} bg-white border-r border-gray-200 flex flex-col fixed inset-y-0 left-0 z-30 transition-all duration-300 ease-in-out`}
       >
         <div className="p-6 flex items-center justify-between">
           <a href="https://resqhealth.africa" className="flex items-center gap-2 overflow-hidden hover:opacity-90 transition-opacity">
             <img src={logo} alt="RESQ" className="w-10 h-10 min-w-[40px]" />
-            <span className={`text-2xl font-bold text-[#06202E] transition-opacity duration-300 ${isCollapsed ? 'opacity-0 hidden' : 'opacity-100'}`}>
+            <span className={`text-2xl font-bold text-[#06202E] transition-opacity duration-300 ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
               RESQ
             </span>
           </a>
+          <button type="button" className="p-2 text-gray-500 lg:hidden" aria-label="Close navigation" onClick={() => setIsMenuOpen(false)}>
+            <FiX size={22} />
+          </button>
         </div>
 
         {/* Toggle Button */}
         <button
+          type="button"
+          aria-label={isCollapsed ? 'Expand navigation' : 'Collapse navigation'}
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="absolute -right-3 top-9 bg-white border border-gray-200 rounded-full p-1.5 hover:bg-gray-50 text-gray-500 z-30"
+          className="hidden lg:block absolute -right-3 top-9 bg-white border border-gray-200 rounded-full p-1.5 hover:bg-gray-50 text-gray-500 z-30"
         >
           {isCollapsed ? <FaChevronRight size={12} /> : <FaChevronLeft size={12} />}
         </button>
@@ -70,25 +95,23 @@ const ProviderLayout: React.FC = () => {
                 <li key={item.path}>
                   <Link
                     to={item.path}
+                    onClick={() => setIsMenuOpen(false)}
                     title={isCollapsed ? item.label : ''}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive
+                    className={`relative flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${isActive
                       ? 'bg-[#06202E] text-white'
                       : 'text-gray-600 hover:bg-gray-50'
-                      } ${isCollapsed ? 'justify-center px-2' : ''}`}
+                      } ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}
                   >
                     <span className="min-w-[20px]">{item.icon}</span>
-                    <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+                    <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
                       {item.label}
                     </span>
 
                     {/* Pending Badge - Premium Style */}
                     {/* Pending Badge - Premium Style */}
                     {item.path === '/provider/pending-appointments' && pendingCount > 0 && (
-                      <span className={`ml-auto flex items-center justify-center transition-all duration-300 ${isCollapsed
-                        ? 'absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white shadow-sm'
-                        : 'bg-orange-50 text-orange-600 px-2 py-0.5 rounded-md text-[11px] font-bold border border-orange-100 shadow-sm'
-                        }`}>
-                        {!isCollapsed && (pendingCount > 99 ? '99+' : pendingCount)}
+                      <span className={`ml-auto flex items-center justify-center transition-all duration-300 bg-orange-50 text-orange-600 px-2 py-0.5 rounded-md text-[11px] font-bold border border-orange-100 shadow-sm ${isCollapsed ? 'lg:absolute lg:top-1.5 lg:right-1.5 lg:h-2.5 lg:w-2.5 lg:rounded-full lg:bg-orange-500 lg:p-0 lg:ring-2 lg:ring-white' : ''}`}>
+                        <span className={isCollapsed ? 'lg:sr-only' : ''}>{pendingCount > 99 ? '99+' : pendingCount}</span>
                       </span>
                     )}
                   </Link>
@@ -102,21 +125,23 @@ const ProviderLayout: React.FC = () => {
           <div className="space-y-1 mb-6">
             <Link
               to="/provider/support"
+              onClick={() => setIsMenuOpen(false)}
               title={isCollapsed ? 'Support' : ''}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'justify-center px-2' : ''}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}
             >
               <span className="min-w-[20px]"><MdOutlineSupportAgent size={20} /></span>
-              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
                 Support
               </span>
             </Link>
             <Link
               to="/provider/settings"
+              onClick={() => setIsMenuOpen(false)}
               title={isCollapsed ? 'Settings' : ''}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'justify-center px-2' : ''}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}
             >
               <span className="min-w-[20px]"><FaCog size={20} /></span>
-              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
                 Settings
               </span>
             </Link>
@@ -127,16 +152,16 @@ const ProviderLayout: React.FC = () => {
                 logout();
                 navigate('/login', { replace: true });
               }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'justify-center px-2' : ''}`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}
             >
               <span className="min-w-[20px]"><FiLogOut size={18} /></span>
-              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+              <span className={`transition-opacity duration-300 whitespace-nowrap ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
                 Logout
               </span>
             </button>
           </div>
 
-          <div className={`flex items-center gap-3 px-4 py-2 ${isCollapsed ? 'justify-center px-0' : ''}`}>
+          <div className={`flex items-center gap-3 px-4 py-2 ${isCollapsed ? 'lg:justify-center lg:px-0' : ''}`}>
             <div className="w-10 h-10 min-w-[40px] rounded-full bg-gray-200 overflow-hidden">
               {user?.profile_picture?.url ? (
                 <img
@@ -150,7 +175,7 @@ const ProviderLayout: React.FC = () => {
                 </div>
               )}
             </div>
-            <div className={`flex-1 min-w-0 transition-opacity duration-300 ${isCollapsed ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+            <div className={`flex-1 min-w-0 transition-opacity duration-300 ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
               <p className="text-sm font-medium text-gray-900 truncate">
                 {user?.full_name || 'Provider User'}
               </p>
@@ -163,13 +188,18 @@ const ProviderLayout: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${isCollapsed ? 'ml-20' : 'ml-64'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${isCollapsed ? 'lg:ml-20' : 'lg:ml-64'}`}>
         {/* Header */}
+        <header className="shrink-0 bg-white border-b border-gray-200 px-3 sm:px-4 lg:px-8 sticky top-0 z-10">
+          <div className="grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-cols-3 lg:gap-6">
         <header className="h-16 bg-white border-b border-gray-200 px-8 sticky top-0 z-10">
           <div className={`h-full grid items-center gap-6 ${isOverviewPage ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-3'}`}>
             {/* Left: Page title */}
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-[#16202E] truncate">
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" aria-label="Open navigation" aria-expanded={isMenuOpen} aria-controls="provider-navigation" onClick={() => setIsMenuOpen(true)} className="shrink-0 p-2 lg:hidden">
+                <FiMenu size={22} />
+              </button>
+              <h1 className="text-base lg:text-xl font-semibold text-[#16202E] truncate">
                 {NAV_ITEMS.find((i) => i.path === location.pathname)?.label ||
                   (location.pathname.startsWith('/provider/support') ? 'Support' : null) ||
                   (location.pathname.startsWith('/provider/settings') ? 'Settings' : null) ||
@@ -178,6 +208,14 @@ const ProviderLayout: React.FC = () => {
             </div>
 
             {/* Center: Search */}
+            <div className={`${isPatientsPage ? 'flex' : 'hidden'} col-span-2 row-start-2 justify-center pb-3 lg:col-span-1 lg:row-start-auto lg:flex lg:pb-0`}>
+              <div className="relative w-full max-w-[720px]">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                  {isSearching ? (
+                    <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <FiSearch size={18} />
+                  )}
             {!isOverviewPage && (
               <div className="flex justify-center">
                 <div className="relative w-full max-w-[720px]">
@@ -204,6 +242,19 @@ const ProviderLayout: React.FC = () => {
             )}
 
             {/* Right: Actions */}
+            <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 lg:col-start-auto lg:row-start-auto lg:gap-4">
+              <button
+                type="button"
+                className="w-8 h-8 lg:w-10 lg:h-10 bg-[#0B1F2A] text-white rounded-full flex items-center justify-center hover:bg-[#06202E] transition-colors"
+                aria-label="Create"
+              >
+                <FaPlus size={14} />
+              </button>
+              <button className="relative p-2 text-gray-500 hover:bg-gray-50 rounded-full">
+                <IoNotificationsOutline size={24} />
+                <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+              </button>
+              <div className="hidden sm:block w-9 h-9 rounded-full bg-gray-200 overflow-hidden">
             <div className="flex items-center justify-end gap-4">
               {!isOverviewPage && (
                 <>
@@ -238,7 +289,7 @@ const ProviderLayout: React.FC = () => {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className="min-h-0 flex-1 p-3 sm:p-4 lg:p-8 overflow-y-auto">
           <Outlet />
         </main>
       </div>

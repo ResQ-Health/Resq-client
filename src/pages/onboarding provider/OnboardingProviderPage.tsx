@@ -105,7 +105,7 @@ function OnboardingProviderPage() {
   };
 
   return (
-    <div className="mx-auto flex flex-col justify-center max-w-[480px] mt-[60px] mb-[60px] items-center">
+    <div className="mx-auto flex flex-col justify-center w-full max-w-[480px] mt-[60px] mb-[60px] items-center">
       <h1
         style={{ fontFamily: 'Plus Jakarta Sans', letterSpacing: '0px' }}
         className="text-xl font-medium leading-8 mb-[40px] text-center align-middle"
@@ -115,10 +115,10 @@ function OnboardingProviderPage() {
       </h1>
 
       {/* Social login button */}
-      <div className="flex space-x-12 mb-[16px]">
+      <div className="flex w-full mb-[16px]">
         <button
           onClick={handleContinueWithGoogle}
-          className="flex items-center justify-center border w-[480px] h-[40px] gap-2 rounded-[6px] border-[#06202E] p-2 hover:bg-gray-50 transition-colors"
+          className="flex items-center justify-center border w-full h-[40px] gap-2 rounded-[6px] border-[#06202E] p-2 hover:bg-gray-50 transition-colors"
         >
           <img src={googleLogo} alt="google" className="w-5 h-5" />
           <span className="font-medium">Continue with Google</span>
@@ -142,7 +142,7 @@ function OnboardingProviderPage() {
             value={providerName}
             onChange={e => { setProviderName(e.target.value); setErrors({ ...errors, providerName: '' }); }}
             placeholder="XYZ Diagnostics Center"
-            className={`w-[480px] h-[40px] border rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.providerName ? 'border-red-500' : 'border-gray-300'}`}
+            className={`w-full h-[40px] border rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.providerName ? 'border-red-500' : 'border-gray-300'}`}
           />
           <div className="h-5 mt-1">
             {errors.providerName && <span className="text-red-500 text-xs">{errors.providerName}</span>}
@@ -157,7 +157,7 @@ function OnboardingProviderPage() {
             value={email}
             onChange={e => { setEmail(e.target.value); setErrors({ ...errors, email: '' }); }}
             placeholder="Hospital@outlook.com"
-            className={`w-[480px] h-[40px] border bg-none rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+            className={`w-full h-[40px] border bg-none rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
           />
           <div className="h-5 mt-1">
             {errors.email && <span className="text-red-500 text-xs">{errors.email}</span>}
@@ -172,7 +172,7 @@ function OnboardingProviderPage() {
             value={phone}
             onChange={e => { setPhone(e.target.value); setErrors({ ...errors, phone: '' }); }}
             placeholder="09180653262"
-            className={`w-[480px] h-[40px] border bg-none rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.phone ? 'border-red-500' : 'border-gray-300'}`}
+            className={`w-full h-[40px] border bg-none rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.phone ? 'border-red-500' : 'border-gray-300'}`}
           />
           <div className="h-5 mt-1">
             {errors.phone && <span className="text-red-500 text-xs">{errors.phone}</span>}
@@ -188,7 +188,7 @@ function OnboardingProviderPage() {
               value={password}
               onChange={e => { setPassword(e.target.value); setErrors({ ...errors, password: '' }); }}
               placeholder="Create password"
-              className={`w-[480px] h-[40px] border rounded-[6px] px-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
+              className={`w-full h-[40px] border rounded-[6px] px-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
             />
             <button
               type="button"
@@ -252,7 +252,7 @@ function OnboardingProviderPage() {
       </p>
 
       {/* Footer Links */}
-      <div className="flex items-center justify-center gap-8 mt-12 text-[#5C6F7F] text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 mt-12 text-[#5C6F7F] text-sm">
         <span>2025 MedResQ Healthcare</span>
         <Link to="/terms-and-policy" className="underline hover:text-[#06202E]">
           Privacy Policy

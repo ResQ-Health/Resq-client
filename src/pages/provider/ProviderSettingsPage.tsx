@@ -148,7 +148,7 @@ function PermissionDropdown({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full min-w-[220px] flex items-center justify-between border border-gray-200 rounded-lg px-4 py-3 text-sm bg-white hover:bg-gray-50"
+        className="w-full min-w-0 sm:min-w-[220px] flex items-center justify-between border border-gray-200 rounded-lg px-4 py-3 text-sm bg-white hover:bg-gray-50"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -1315,7 +1315,7 @@ const ProviderSettingsPage: React.FC = () => {
                   }}
                 />
                 {galleryPreviewUrls.length > 0 ? (
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {galleryPreviewUrls.slice(0, 6).map((url, idx) => (
                       <img
                         key={`${url}-${idx}`}
@@ -1666,11 +1666,11 @@ const ProviderSettingsPage: React.FC = () => {
                   <div key={`errwrap-${bh.day}`} className="space-y-1">
                     <div
                       key={bh.day}
-                      className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 transition-colors ${bh.enabled ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50'
+                      className={`flex flex-col items-stretch gap-3 rounded-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 border px-4 py-3 transition-colors ${bh.enabled ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50'
                         }`}
                     >
                       {/* Day + toggle */}
-                      <div className="flex items-center gap-3 min-w-[190px]">
+                      <div className="flex items-center gap-3 sm:min-w-[190px]">
                         <button
                           type="button"
                           role="switch"
@@ -1698,7 +1698,7 @@ const ProviderSettingsPage: React.FC = () => {
 
                       {/* Times */}
                       {bh.enabled ? (
-                        <div className="flex items-center gap-3">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:gap-3">
                           <div className="relative">
                             <select
                               value={bh.start}
@@ -1707,7 +1707,7 @@ const ProviderSettingsPage: React.FC = () => {
                                   prev.map((x, i) => (i === idx ? { ...x, start: e.target.value } : x))
                                 )
                               }
-                              className="appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-9 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#06202E]/10"
+                              className="w-full appearance-none border border-gray-200 rounded-lg px-2 py-2 pr-7 sm:w-auto sm:px-3 sm:pr-9 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#06202E]/10"
                             >
                               {TIME_OPTIONS.map((t) => (
                                 <option key={`s-${bh.day}-${t.value}`} value={t.value}>
@@ -1728,7 +1728,7 @@ const ProviderSettingsPage: React.FC = () => {
                                   prev.map((x, i) => (i === idx ? { ...x, end: e.target.value } : x))
                                 )
                               }
-                              className="appearance-none border border-gray-200 rounded-lg px-3 py-2 pr-9 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#06202E]/10"
+                              className="w-full appearance-none border border-gray-200 rounded-lg px-2 py-2 pr-7 sm:w-auto sm:px-3 sm:pr-9 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#06202E]/10"
                             >
                               {TIME_OPTIONS.map((t) => (
                                 <option key={`e-${bh.day}-${t.value}`} value={t.value}>
@@ -2207,10 +2207,10 @@ const ProviderSettingsPage: React.FC = () => {
                     {businessHours.map((bh, idx) => (
                       <div
                         key={bh.day}
-                        className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 transition-colors ${bh.enabled ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50'
+                        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${bh.enabled ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50'
                           }`}
                       >
-                        <div className="flex items-center gap-3 min-w-[190px]">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             role="switch"

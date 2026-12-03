@@ -53,7 +53,7 @@ const ProviderReviewsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold text-[#16202E]">Reviews</h2>
           <p className="text-sm text-gray-500">See reviews from patients and your overall rating.</p>
@@ -172,7 +172,7 @@ const ProviderReviewsPage: React.FC = () => {
 
               return (
                 <div key={String(r.id || r._id || idx)} className="p-6 hover:bg-gray-50/40">
-                  <div className="flex items-start justify-between gap-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-6">
                     <div className="flex items-start gap-4">
                       {avatarUrl ? (
                         <img src={avatarUrl} alt={patientName} className="w-10 h-10 rounded-full object-cover border border-gray-200" />
