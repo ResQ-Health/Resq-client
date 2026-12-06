@@ -1,5 +1,6 @@
 // Email configuration and utility functions
 const nodemailer = require('nodemailer');
+const { getFrontendUrl } = require('./frontendUrl');
 
 // Cache transporter to reuse connections (connection pooling)
 let cachedTransporter = null;
@@ -271,12 +272,7 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
         resetLink = resetUrl;
     } else {
         const isProduction = process.env.NODE_ENV === 'production';
-        const prodDomain = (
-            process.env.PRODUCTION_FRONTEND_URL ||
-            process.env.PATIENT_PORTAL_URL ||
-            process.env.STAGING_URL ||
-            'https://resqhealth.africa'
-        ).replace(/\/+$/, '');
+        const prodDomain = getFrontendUrl();
 
         let frontendUrl;
 
@@ -301,14 +297,7 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
                     // ignore parse error
                 }
             }
-            // 2. If DEV_FRONTEND_URL is explicitly configured for local testing
-            if (!frontendUrl && process.env.DEV_FRONTEND_URL) {
-                frontendUrl = process.env.DEV_FRONTEND_URL;
-            }
-            // 3. Fallback to FRONTEND_URL or production domain
-            if (!frontendUrl && process.env.FRONTEND_URL) {
-                frontendUrl = process.env.FRONTEND_URL;
-            }
+            if (!frontendUrl) frontendUrl = getFrontendUrl();
             if (!frontendUrl) {
                 frontendUrl = prodDomain;
             }
@@ -442,7 +431,7 @@ const sendExclusiveOffersEmail = async (to, userName = 'Valued Customer', offerB
             </div>
             
             <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">View Offers & Book Now</a>
+                <a href="${getFrontendUrl()}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">View Offers & Book Now</a>
             </div>
             
             <p style="color: #666; font-size: 12px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">

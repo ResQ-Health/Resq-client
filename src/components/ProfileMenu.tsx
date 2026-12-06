@@ -156,14 +156,8 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ isOpen, onClose }) => 
                             <h3 className="text-lg font-semibold text-gray-800 truncate">
                                 {user?.full_name || 'User'}
                             </h3>
-                            <p className="text-gray-600 text-sm truncate" title={user?.email || 'user@example.com'}>
-                                {user?.email ?
-                                    (user.email.length > 15 ?
-                                        `${user.email.substring(0, 12)}...@${user.email.split('@')[1]}` :
-                                        user.email
-                                    ) :
-                                    'user@example.com'
-                                }
+                            <p className="text-gray-600 text-sm break-all" title={user?.email || 'user@example.com'}>
+                                {user?.email || 'user@example.com'}
                             </p>
                         </div>
                     </div>

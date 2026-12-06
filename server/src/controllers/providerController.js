@@ -16,6 +16,7 @@ const Review = require('../models/Review');
 const axios = require('axios');
 const ProviderReport = require('../models/ProviderReport');
 const SupportTicket = require('../models/SupportTicket');
+const { normalizePhoneNumber, phoneNumberInUse } = require('../utils/phoneNumber');
 
 // Generate JWT token - same as in authController
 const generateToken = (userId) => {
@@ -86,6 +87,13 @@ const registerProvider = async (req, res) => {
 
         // Normalize email to lowercase
         const normalizedEmail = work_email ? work_email.toLowerCase().trim() : null;
+        const normalizedPhone = normalizePhoneNumber(work_phone);
+        if (!normalizedPhone) {
+            return res.status(400).json({
+                success: false,
+                message: 'Enter a valid phone number in international format, including its country calling code.'
+            });
+        }
 
         // Check if user already exists with the work email
         const userExists = await User.findOne({ email: normalizedEmail });
@@ -116,6 +124,13 @@ const registerProvider = async (req, res) => {
             console.log(`[Provider Registration] Deleted old pending registration for: ${normalizedEmail}`);
         }
 
+        if (await phoneNumberInUse(normalizedPhone)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Phone number is already registered. Please use a different number or sign in to the existing account.'
+            });
+        }
+
         // Get default working hours
         const defaultWorkingHours = getDefaultWorkingHours();
 
@@ -124,7 +139,7 @@ const registerProvider = async (req, res) => {
             full_name: provider_name,
             email: normalizedEmail,
             password,
-            phone_number: work_phone,
+            phone_number: normalizedPhone,
             user_type: 'DiagnosticProvider',
             metadata: {
                 ...metadata,
@@ -132,16 +147,16 @@ const registerProvider = async (req, res) => {
             },
             provider_name,
             work_email: normalizedEmail,
-            work_phone
+            work_phone: normalizedPhone
         });
 
         // Generate and send OTP for pending registration (don't await - run in background)
         otpService.generateAndSendOTPForPending(pendingRegistration.id, normalizedEmail, provider_name)
             .then(() => {
-                console.log(`[Provider Registration] OTP email sent successfully to ${normalizedEmail}`);
+                console.log(`[Provider Registration] OTP delivered successfully for ${normalizedEmail}`);
             })
-            .catch((emailError) => {
-                console.error(`[Provider Registration] Error sending OTP email to ${normalizedEmail}:`, emailError.message || emailError);
+            .catch((deliveryError) => {
+                console.error(`[Provider Registration] Error delivering OTP for ${normalizedEmail}:`, deliveryError.message || deliveryError);
                 // Don't throw - user can request another OTP later via resend-otp endpoint
             });
 
@@ -150,12 +165,18 @@ const registerProvider = async (req, res) => {
             success: true,
             data: {
                 email: pendingRegistration.email,
-                message: 'Provider registration initiated. Please verify your email with the OTP sent to your email address to complete registration.'
+                message: 'Provider registration initiated. Please verify your account with the OTP sent to your configured contact method to complete registration.'
             },
-            message: 'Provider registration initiated. Please verify your email with the OTP sent to your email address to complete registration.'
+            message: 'Provider registration initiated. Please verify your account with the OTP sent to your configured contact method to complete registration.'
         });
     } catch (error) {
         console.error('Provider registration error:', error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: 'An account with this email or phone number already exists.'
+            });
+        }
         res.status(500).json({
             success: false,
             message: 'Server error',
@@ -181,6 +202,13 @@ const addProviderProfile = async (req, res) => {
             });
         }
 
+        if (!user.phone_verified || !user.phone_number || normalizePhoneNumber(phone) !== normalizePhoneNumber(user.phone_number)) {
+            return res.status(409).json({
+                success: false,
+                message: "The provider phone number must match the user's verified phone number."
+            });
+        }
+
         // If user exists, update their role to be a provider
         user.user_type = role || 'DiagnosticProvider'; // Default to DiagnosticProvider
         await user.save();
@@ -203,7 +231,7 @@ const addProviderProfile = async (req, res) => {
             user_id: user.id,
             provider_name: fullname,
             work_email: email,
-            work_phone: phone,
+            work_phone: user.phone_number,
             working_hours: defaultWorkingHours
         });
 
@@ -255,6 +283,7 @@ const getProviderProfile = async (req, res) => {
                     phone_number: req.user.phone_number,
                     user_type: req.user.user_type,
                     email_verified: req.user.email_verified,
+                    phone_verified: req.user.phone_verified,
                     created_at: req.user.created_at
                 },
                 provider: {
@@ -323,6 +352,7 @@ const getFullProviderProfile = async (req, res) => {
                 phone_number: req.user.phone_number,
                 user_type: req.user.user_type,
                 email_verified: req.user.email_verified,
+                phone_verified: req.user.phone_verified,
                 created_at: req.user.created_at,
                 profile_picture: req.user.profile_picture || { url: '' },
                 provider: {
@@ -380,11 +410,18 @@ const onboardProviderProfile = async (req, res) => {
             });
         }
 
+        if (work_phone && normalizePhoneNumber(work_phone) !== normalizePhoneNumber(req.user.phone_number)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Use phone verification to change the account phone number.'
+            });
+        }
+
         // Update the provider record
         const updateData = {};
         if (provider_name) updateData.provider_name = provider_name;
         if (work_email) updateData.work_email = work_email;
-        if (work_phone) updateData.work_phone = work_phone;
+        if (work_phone) updateData.work_phone = req.user.phone_number;
         if (services) updateData.services = services;
         if (address) updateData.address = address;
 
@@ -444,6 +481,13 @@ const updateProviderProfile = async (req, res) => {
             });
         }
 
+        if (phone && normalizePhoneNumber(phone) !== normalizePhoneNumber(user.phone_number)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Use phone verification to change the account phone number.'
+            });
+        }
+
         // Handle image upload
         if (req.file) {
             user.profile_picture = { url: req.file.path };
@@ -452,13 +496,12 @@ const updateProviderProfile = async (req, res) => {
         // Update user fields
         if (fullname) user.full_name = fullname;
         if (email) user.email = email;
-        if (phone) user.phone_number = phone;
         if (role) user.user_type = role;
 
         // Update provider fields
         if (fullname) provider.provider_name = fullname;
         if (email) provider.work_email = email;
-        if (phone) provider.work_phone = phone;
+        if (phone) provider.work_phone = user.phone_number;
 
         await user.save();
         await provider.save();
@@ -544,13 +587,20 @@ const updateFullProviderProfile = async (req, res) => {
             accreditations
         } = req.body;
 
+        const requestedPhones = [phone_number, work_phone].filter((value) => value !== undefined && value !== '');
+        if (requestedPhones.some((value) => normalizePhoneNumber(value) !== normalizePhoneNumber(user.phone_number))) {
+            return res.status(409).json({
+                success: false,
+                message: 'Use phone verification to change the account phone number.'
+            });
+        }
+
         if (full_name !== undefined) user.full_name = full_name;
         if (email !== undefined) user.email = email;
-        if (phone_number !== undefined) user.phone_number = phone_number;
 
         if (provider_name !== undefined) provider.provider_name = provider_name;
         if (work_email !== undefined) provider.work_email = work_email;
-        if (work_phone !== undefined) provider.work_phone = work_phone;
+        if (work_phone !== undefined) provider.work_phone = user.phone_number;
         if (about !== undefined) provider.about = String(about).trim();
 
         // Accreditations: accept array or JSON string
@@ -658,6 +708,7 @@ const updateFullProviderProfile = async (req, res) => {
                 phone_number: user.phone_number,
                 user_type: user.user_type,
                 email_verified: user.email_verified,
+                phone_verified: user.phone_verified,
                 created_at: user.created_at,
                 profile_picture: user.profile_picture || { url: '' },
                 provider: {

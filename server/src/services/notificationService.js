@@ -1,6 +1,7 @@
 // src/services/notificationService.js
 
 const { sendPlainTextEmail, sendEmailWithAttachment, sendEmail } = require('../config/email');
+const { getFrontendUrl } = require('../config/frontendUrl');
 
 // From appointmentController.js
 async function sendPendingAppointmentNotification(patient, provider, appointment) {
@@ -500,7 +501,7 @@ async function sendReferralPaymentRequiredNotification(patient, provider, appoin
             return;
         }
 
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontendUrl = getFrontendUrl();
         const paymentUrl = `${frontendUrl}/patient/appointments/${appointment.id}/pay`;
 
         const subject = `Action Required: Payment Needed for Your Appointment Booked by Dr. ${doctorName} - ResQ Healthcare`;

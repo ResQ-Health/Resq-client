@@ -11,6 +11,9 @@ import { auth, googleProvider } from '../../config/firebase';
 import toast from 'react-hot-toast';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { SEO } from '../../components/SEO';
+import { PhoneNumberInput } from '../../components/PhoneNumberInput';
+import { DEFAULT_PHONE_COUNTRY, normalizePhoneNumber } from '../../utils/phoneNumber';
+import type { CountryCode } from 'libphonenumber-js';
 
 // Module-level flag to prevent multiple auth checks across component instances
 let globalAuthCheckInProgress = false;
@@ -27,10 +30,12 @@ function OnboardingPage() {
   // form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>(DEFAULT_PHONE_COUNTRY);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const [errors, setErrors] = useState({ fullName: '', email: '', password: '' });
+  const [errors, setErrors] = useState({ fullName: '', email: '', phoneNumber: '', password: '' });
   const [checkingAuth, setCheckingAuth] = useState(false);
 
   // Check if user is already logged in and redirect accordingly
@@ -173,18 +178,25 @@ function OnboardingPage() {
    * Create account and navigate to verification
    */
   const handleCreateAccount = async () => {
-    let newErrors = { fullName: '', email: '', password: '' };
+    const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber, phoneCountry);
+    const newErrors = { fullName: '', email: '', phoneNumber: '', password: '' };
     if (!fullName) newErrors.fullName = 'Full name is required';
     if (!email) newErrors.email = 'Email address is required';
+    if (!phoneNumber.trim()) {
+      newErrors.phoneNumber = 'Phone number is required';
+    } else if (!normalizedPhoneNumber) {
+      newErrors.phoneNumber = 'Enter a valid phone number for the selected country';
+    }
     if (!password) newErrors.password = 'Password is required';
     setErrors(newErrors);
-    if (!fullName || !email || !password || !agreed) return;
+    if (Object.values(newErrors).some(Boolean) || !agreed || !normalizedPhoneNumber) return;
 
     // Call the registration API
     registerMutation.mutate({
       full_name: fullName,
       email,
       password,
+      phone_number: normalizedPhoneNumber,
       user_type: 'Patient'
     }, {
       onSuccess: () => {
@@ -268,6 +280,17 @@ function OnboardingPage() {
             {errors.email && <span className="text-red-500 text-xs">{errors.email}</span>}
           </div>
         </div>
+
+        <PhoneNumberInput
+          id="phone-number"
+          label="Phone number"
+          value={phoneNumber}
+          country={phoneCountry}
+          onChange={(value) => { setPhoneNumber(value); setErrors({ ...errors, phoneNumber: '' }); }}
+          onCountryChange={setPhoneCountry}
+          error={errors.phoneNumber}
+          hint="We may use this number for verification."
+        />
 
         <div className="flex flex-col relative">
           <label htmlFor="password" className="text-gray-700 mb-2 font-medium">Password</label>

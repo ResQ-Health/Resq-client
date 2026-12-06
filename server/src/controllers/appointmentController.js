@@ -7,6 +7,7 @@ const Appointment = require("../models/Appointment");
 const Service = require("../models/Service");
 const { nanoid } = require("nanoid");
 const notificationService = require("../services/notificationService");
+const { getFrontendUrl } = require("../config/frontendUrl");
 const axios = require("axios");
 let admin;
 try {
@@ -1667,7 +1668,7 @@ const getPatientAppointments = async (req, res) => {
           },
           isPaid: appointment.payment?.status === "completed",
           paymentRequired: appointment.payment?.status !== "completed",
-          paymentLink: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/patient/appointments/${appointment.id}/pay`,
+          paymentLink: `${getFrontendUrl()}/patient/appointments/${appointment.id}/pay`,
           contact: contactInfo,
           formData: appointment.formData,
           notes: appointment.notes,
@@ -2962,7 +2963,7 @@ const getAppointmentById = async (req, res) => {
           },
           isPaid,
           paymentRequired: !isPaid,
-          paymentLink: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/patient/appointments/${appointment.id}/pay`,
+          paymentLink: `${getFrontendUrl()}/patient/appointments/${appointment.id}/pay`,
           notes: appointment.notes,
           formData: appointment.formData,
           created_at: appointment.created_at,

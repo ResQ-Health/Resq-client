@@ -45,6 +45,7 @@ export interface PatientProfileData {
     full_name: string;
     email: string;
     email_verified: boolean;
+    phone_verified?: boolean;
     phone_number: string;
     user_type: string;
     personal_details?: any;

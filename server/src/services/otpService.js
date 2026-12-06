@@ -4,7 +4,11 @@ const User = require('../models/User');
 const Provider = require('../models/Provider');
 const PendingRegistration = require('../models/PendingRegistration');
 const { redisClient } = require('../config/redis');
-const { generateOTP, sendOTPEmail } = require('../config/email');
+const { generateOTP } = require('../config/email');
+const { sendOTP } = require('../config/reawap');
+
+const getDeliveryChannel = () => (process.env.OTP_DELIVERY_CHANNEL || 'email').trim().toLowerCase();
+const emailOtpFilter = { $or: [{ purpose: 'email' }, { purpose: { $exists: false } }] };
 
 /**
  * Generate and send OTP for a user (existing user)
@@ -17,28 +21,30 @@ const generateAndSendOTP = async (userId, email, name) => {
     try {
         // Generate OTP
         const otp = generateOTP();
-        console.log(`[OTP Service] Generated OTP for user ${userId}: ${otp}`);
-
         // Delete any existing OTP for this user
-        await OTP.deleteMany({ user_id: userId });
+        await OTP.deleteMany({ user_id: userId, ...emailOtpFilter });
 
         // Save OTP to database
         await OTP.create({
             user_id: userId,
             email: email.toLowerCase().trim(),
-            otp
+            otp,
+            purpose: 'email',
+            delivery_channel: getDeliveryChannel()
         });
         console.log(`[OTP Service] OTP saved to database for user ${userId}`);
 
-        // Send OTP via email using SMTP
+        const user = await User.findOne({ id: userId });
         try {
-            await sendOTPEmail(email.toLowerCase().trim(), otp, name);
-            console.log(`[OTP Service] OTP email sent successfully to ${email}`);
-        } catch (emailError) {
-            console.error(`[OTP Service] Failed to send OTP email to ${email}:`, emailError);
-            // Don't throw here - OTP is saved, user can request another one
-            // But log the error for debugging
-            throw new Error(`Failed to send email: ${emailError.message}`);
+            await sendOTP({
+                email,
+                phoneNumber: user?.phone_number || user?.contact_details?.phone_number,
+                otp,
+                name
+            });
+        } catch (deliveryError) {
+            console.error(`[OTP Service] Failed to deliver OTP for user ${userId}:`, deliveryError.message);
+            throw new Error(`Failed to deliver OTP: ${deliveryError.message}`);
         }
 
         return otp;
@@ -59,26 +65,30 @@ const generateAndSendOTPForPending = async (pendingRegistrationId, email, name) 
     try {
         // Generate OTP
         const otp = generateOTP();
-        console.log(`[OTP Service] Generated OTP for pending registration ${pendingRegistrationId}: ${otp}`);
-
         // Delete any existing OTP for this email
-        await OTP.deleteMany({ email: email.toLowerCase().trim() });
+        await OTP.deleteMany({ email: email.toLowerCase().trim(), ...emailOtpFilter });
 
         // Save OTP to database
         await OTP.create({
             pending_registration_id: pendingRegistrationId,
             email: email.toLowerCase().trim(),
-            otp
+            otp,
+            purpose: 'email',
+            delivery_channel: getDeliveryChannel()
         });
         console.log(`[OTP Service] OTP saved to database for pending registration ${pendingRegistrationId}`);
 
-        // Send OTP via email using SMTP
+        const pendingRegistration = await PendingRegistration.findOne({ id: pendingRegistrationId });
         try {
-            await sendOTPEmail(email.toLowerCase().trim(), otp, name);
-            console.log(`[OTP Service] OTP email sent successfully to ${email}`);
-        } catch (emailError) {
-            console.error(`[OTP Service] Failed to send OTP email to ${email}:`, emailError);
-            throw new Error(`Failed to send email: ${emailError.message}`);
+            await sendOTP({
+                email,
+                phoneNumber: pendingRegistration?.phone_number || pendingRegistration?.work_phone,
+                otp,
+                name
+            });
+        } catch (deliveryError) {
+            console.error(`[OTP Service] Failed to deliver OTP for pending registration ${pendingRegistrationId}:`, deliveryError.message);
+            throw new Error(`Failed to deliver OTP: ${deliveryError.message}`);
         }
 
         return otp;
@@ -110,7 +120,11 @@ const getDefaultWorkingHours = () => {
  */
 const verifyUserOTP = async (email, otp) => {
     // Find the OTP record
-    const otpRecord = await OTP.findOne({ email: email.toLowerCase().trim(), otp });
+    const otpRecord = await OTP.findOne({
+        email: email.toLowerCase().trim(),
+        otp,
+        ...emailOtpFilter
+    });
 
     if (!otpRecord) {
         return { success: false, message: 'Invalid OTP or OTP expired' };
@@ -136,7 +150,8 @@ const verifyUserOTP = async (email, otp) => {
             user_type: pendingRegistration.user_type,
             metadata: pendingRegistration.metadata,
             is_admin: pendingRegistration.is_admin,
-            email_verified: true // Mark as verified since OTP is verified
+            email_verified: true,
+            phone_verified: otpRecord.delivery_channel === 'whatsapp' && Boolean(pendingRegistration.phone_number)
         });
 
         // If it's a provider, create provider record
@@ -169,6 +184,7 @@ const verifyUserOTP = async (email, otp) => {
                     user_type: user.user_type,
                     is_admin: user.is_admin,
                     email_verified: user.email_verified,
+                    phone_verified: user.phone_verified,
                     created_at: user.created_at
                 }), { EX: 60 * 60 * 24 }); // Expire in 24 hours
             }
@@ -194,6 +210,9 @@ const verifyUserOTP = async (email, otp) => {
 
         // Update user's email verification status
         user.email_verified = true;
+        if (otpRecord.delivery_channel === 'whatsapp' && user.phone_number) {
+            user.phone_verified = true;
+        }
         await user.save();
 
         // Delete the OTP record
@@ -206,6 +225,7 @@ const verifyUserOTP = async (email, otp) => {
                 if (userData) {
                     const parsedData = JSON.parse(userData);
                     parsedData.email_verified = true;
+                    parsedData.phone_verified = user.phone_verified;
                     await redisClient.set(`user:${user.id}`, JSON.stringify(parsedData), { EX: 60 * 60 * 24 });
                 }
             }

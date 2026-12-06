@@ -3,6 +3,21 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { redisClient } = require('../config/redis');
 
+const isPhoneVerificationRoute = (req) =>
+    req.baseUrl.endsWith('/auth') &&
+    ['/phone-otp/request', '/phone-otp/verify', '/logout'].includes(req.path);
+
+const enforcePhoneVerification = (req, res) => {
+    if ((req.user.phone_verified === true && Boolean(req.user.phone_number)) || isPhoneVerificationRoute(req)) return false;
+
+    res.status(403).json({
+        success: false,
+        code: 'PHONE_VERIFICATION_REQUIRED',
+        message: 'Verify your phone number to continue.'
+    });
+    return true;
+};
+
 // Middleware to protect routes
 const protect = async (req, res, next) => {
     try {
@@ -41,6 +56,23 @@ const protect = async (req, res, next) => {
                     const cachedUser = await redisClient.get(`user:${userId}`);
                     if (cachedUser) {
                         user = JSON.parse(cachedUser);
+                        let phoneStatus;
+                        try {
+                            phoneStatus = await User.findOne({ id: userId })
+                                .select('phone_number phone_verified')
+                                .lean();
+                        } catch (verificationError) {
+                            console.error('Phone verification status lookup failed:', verificationError);
+                            return res.status(500).json({
+                                success: false,
+                                message: 'Could not verify account phone status.'
+                            });
+                        }
+
+                        if (!phoneStatus) {
+                            return res.status(404).json({ success: false, message: 'User not found' });
+                        }
+                        user = { ...user, ...phoneStatus };
                         // Convert to Mongoose-like object for compatibility
                         req.user = {
                             ...user,
@@ -48,6 +80,7 @@ const protect = async (req, res, next) => {
                             toObject: () => user,
                             toJSON: () => user
                         };
+                        if (enforcePhoneVerification(req, res)) return;
                         return next();
                     }
                 }
@@ -88,6 +121,7 @@ const protect = async (req, res, next) => {
                 };
             }
 
+            if (enforcePhoneVerification(req, res)) return;
             next();
         } catch (error) {
             if (error.name === 'TokenExpiredError') {

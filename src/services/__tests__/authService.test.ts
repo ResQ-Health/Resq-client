@@ -8,10 +8,16 @@ vi.mock('../../config/api', () => ({
         post: vi.fn(),
     },
     API_ENDPOINTS: {
-        AUTH: {
-            LOGIN: '/api/v1/auth/login',
-            REGISTER: '/api/v1/auth/register',
-            VERIFY: '/api/v1/auth/verify',
+        PATIENT: {
+            AUTH: {
+                LOGIN: '/api/v1/auth/login',
+                REGISTER: '/api/v1/auth/register',
+            },
+        },
+        COMMON: {
+            AUTH: {
+                VERIFY_EMAIL: '/api/v1/auth/verify',
+            },
         },
     },
 }))

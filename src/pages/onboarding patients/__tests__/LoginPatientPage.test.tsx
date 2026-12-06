@@ -40,7 +40,7 @@ describe('LoginPatientPage', () => {
     it('renders login form correctly', () => {
         renderWithAuth(<LoginPatientPage />)
 
-        expect(screen.getByText('Welcome back')).toBeInTheDocument()
+        expect(screen.getByText('Sign in to your account')).toBeInTheDocument()
         expect(screen.getByLabelText('Email address')).toBeInTheDocument()
         expect(screen.getByLabelText('Password')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
@@ -129,7 +129,7 @@ describe('LoginPatientPage', () => {
         fireEvent.click(submitButton)
 
         await waitFor(() => {
-            expect(mockNavigate).toHaveBeenCalledWith('/patientSetup/Myaccount')
+            expect(mockNavigate).toHaveBeenCalledWith('/patient/my-account')
         })
     })
 

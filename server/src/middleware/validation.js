@@ -11,13 +11,31 @@ const registerSchema = z.object({
         message: 'User type must be one of: Patient, Clinician, DiagnosticProvider'
     }),
     metadata: z.record(z.any()).optional()
+}).superRefine((data, context) => {
+    if (!data.phone_number) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['phone_number'],
+            message: 'Phone number is required for all account types'
+        });
+    }
+
+    if (data.phone_number && !/^\+[1-9]\d{7,14}$/.test(data.phone_number)) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['phone_number'],
+            message: 'Phone number must use international format, including its country calling code'
+        });
+    }
 });
 
 // Provider registration schema
 const providerSchema = z.object({
     provider_name: z.string().min(2, { message: 'Provider name must be at least 2 characters long' }),
     work_email: z.string().email({ message: 'Invalid work email address' }),
-    work_phone: z.string().min(10, { message: 'Work phone number is required' }),
+    work_phone: z.string().min(10, { message: 'Work phone number is required' }).regex(/^\+[1-9]\d{7,14}$/, {
+        message: 'Work phone number must use international format, including its country calling code'
+    }),
     password: z.string().min(6, { message: 'Password must be at least 6 characters long' }),
     user_type: z.literal('DiagnosticProvider').optional(),
     metadata: z.record(z.any()).optional()

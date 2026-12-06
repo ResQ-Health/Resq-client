@@ -22,6 +22,14 @@ export const PublicRoute: React.FC<PublicRouteProps> = ({
 
     // If user is authenticated, redirect to the specified route
     if (isAuthenticated) {
+        if (location.pathname === '/verify' && user?.email_verified !== true) {
+            return <>{children}</>;
+        }
+
+        if (!(user?.phone_verified === true && Boolean(user.phone_number))) {
+            return <Navigate to="/verify-phone" state={{ from: location }} replace />;
+        }
+
         // If a specific redirect path was provided (other than default), use it
         if (redirectTo !== '/patient/my-account') {
             return <Navigate to={redirectTo} state={{ from: location }} replace />;

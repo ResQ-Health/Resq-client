@@ -7,7 +7,7 @@ export interface RegisterRequest {
     full_name: string;
     email: string;
     password: string;
-    phone_number?: string;
+    phone_number: string;
     user_type: 'Patient' | 'Provider';
 }
 
@@ -24,6 +24,17 @@ export interface VerifyRequest {
 export interface VerifyOTPRequest {
     email: string;
     otp: string;
+}
+
+export interface PhoneOtpResponse {
+    success: boolean;
+    message: string;
+    data?: {
+        id?: string;
+        phone_number: string;
+        phone_verified: boolean;
+        user_type?: string;
+    };
 }
 
 export interface ResendOTPRequest {
@@ -78,6 +89,7 @@ export interface RegisterResponse {
         user_type: string;
         is_admin: boolean;
         email_verified: boolean;
+        phone_verified?: boolean;
         created_at: string;
         token: string;
     };
@@ -93,6 +105,7 @@ export interface LoginResponse {
         user_type: string;
         is_admin: boolean;
         email_verified: boolean;
+        phone_verified?: boolean;
         // Patient onboarding flags (new API)
         onboarding_missing_sections?: string[];
         // Provider onboarding flags / details (optional because patient login won't include these)
@@ -122,6 +135,7 @@ export interface VerifyResponse {
         user_type: string;
         is_admin: boolean;
         email_verified: boolean;
+        phone_verified?: boolean;
         created_at: string;
         token: string;
     };
@@ -146,6 +160,7 @@ export interface OAuthLoginResponse {
         phone_number?: string;
         user_type?: string;
         email_verified?: boolean;
+        phone_verified?: boolean;
         [key: string]: any;
     };
 }
@@ -249,6 +264,16 @@ export const resendOTP = async (data: ResendOTPRequest): Promise<ResendOTPRespon
         // Re-throw the error for React Query to handle
         throw error;
     }
+};
+
+export const requestPhoneOTP = async (phone_number: string): Promise<PhoneOtpResponse> => {
+    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.REQUEST_PHONE_OTP, { phone_number });
+    return response.data;
+};
+
+export const verifyPhoneOTP = async (otp: string): Promise<PhoneOtpResponse> => {
+    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.VERIFY_PHONE_OTP, { otp });
+    return response.data;
 };
 
 export const forgotPassword = async (data: ForgotPasswordRequest): Promise<ForgotPasswordResponse> => {
@@ -375,14 +400,8 @@ export const useRegister = () => {
 
     return useMutation({
         mutationFn: registerUser,
-        onSuccess: (data) => {
-            // Store token and user data if provided
-            if (data.data?.token) {
-                localStorage.setItem('authToken', data.data.token);
-                localStorage.setItem('user', JSON.stringify(data.data));
-            }
-
-            // Invalidate and refetch user data
+        onSuccess: () => {
+            // Registration is not authenticated until the verification OTP is completed.
             queryClient.invalidateQueries({ queryKey: ['user'] });
 
             toast.success('Registration successful! Please check your email for verification.');

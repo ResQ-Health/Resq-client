@@ -107,7 +107,10 @@ const corsOptions = {
       return callback(null, true);
     }
     // Allow any localhost port in non-production
-    if (process.env.NODE_ENV !== 'production' && /^http:\/\/localhost(:\d+)?$/.test(origin)) {
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      /^http:\/\/(?:localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked for origin: ${origin}`));

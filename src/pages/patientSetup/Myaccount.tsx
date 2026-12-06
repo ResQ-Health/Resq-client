@@ -813,11 +813,18 @@ export default function Myaccount() {
                           type="tel"
                           name="phone"
                           value={form.phone}
-                          onChange={handleInputChange}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#16202E] focus:border-transparent"
-                          placeholder="Enter phone number"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 cursor-not-allowed text-gray-600"
+                          placeholder="Verify your phone number"
                           required
+                          readOnly
                         />
+                        <button
+                          type="button"
+                          onClick={() => navigate('/verify-phone')}
+                          className="mt-2 text-sm font-medium text-[#06202E] underline"
+                        >
+                          Verify or change phone number
+                        </button>
                       </div>
                     </div>
                   </div>

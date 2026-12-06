@@ -24,6 +24,8 @@ router.post('/clinician/login', validateLogin, authController.loginProvider);
 router.post('/oauth/login', validateOAuthLogin, authController.socialOAuthLogin);
 router.post('/verify-otp', validateOtpVerification, authController.verifyOTP);
 router.post('/resend-otp', validateResendOtp, authController.resendOTP);
+router.post('/phone-otp/request', protect, authController.requestPhoneVerification);
+router.post('/phone-otp/verify', protect, authController.verifyPhoneVerification);
 router.post('/forgot-password', validateForgotPassword, authController.forgotPassword);
 router.post('/reset-password', validateResetPassword, authController.resetPassword);
 router.post('/change-password', protect, patientOrClinician, authController.changePassword);

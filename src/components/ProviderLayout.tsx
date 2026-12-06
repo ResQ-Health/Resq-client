@@ -191,9 +191,7 @@ const ProviderLayout: React.FC = () => {
       <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${isCollapsed ? 'lg:ml-20' : 'lg:ml-64'}`}>
         {/* Header */}
         <header className="shrink-0 bg-white border-b border-gray-200 px-3 sm:px-4 lg:px-8 sticky top-0 z-10">
-          <div className="grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-cols-3 lg:gap-6">
-        <header className="h-16 bg-white border-b border-gray-200 px-8 sticky top-0 z-10">
-          <div className={`h-full grid items-center gap-6 ${isOverviewPage ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-3'}`}>
+          <div className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:gap-6 ${isOverviewPage ? '' : 'lg:grid-cols-3'}`}>
             {/* Left: Page title */}
             <div className="flex min-w-0 items-center gap-2">
               <button type="button" aria-label="Open navigation" aria-expanded={isMenuOpen} aria-controls="provider-navigation" onClick={() => setIsMenuOpen(true)} className="shrink-0 p-2 lg:hidden">
@@ -208,16 +206,8 @@ const ProviderLayout: React.FC = () => {
             </div>
 
             {/* Center: Search */}
-            <div className={`${isPatientsPage ? 'flex' : 'hidden'} col-span-2 row-start-2 justify-center pb-3 lg:col-span-1 lg:row-start-auto lg:flex lg:pb-0`}>
-              <div className="relative w-full max-w-[720px]">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
-                  {isSearching ? (
-                    <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <FiSearch size={18} />
-                  )}
             {!isOverviewPage && (
-              <div className="flex justify-center">
+              <div className={`${isPatientsPage ? 'flex' : 'hidden'} col-span-2 row-start-2 justify-center pb-3 lg:col-span-1 lg:row-start-auto lg:flex lg:pb-0`}>
                 <div className="relative w-full max-w-[720px]">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
                     {isSearching ? (
@@ -243,24 +233,11 @@ const ProviderLayout: React.FC = () => {
 
             {/* Right: Actions */}
             <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 sm:gap-2 lg:col-start-auto lg:row-start-auto lg:gap-4">
-              <button
-                type="button"
-                className="w-8 h-8 lg:w-10 lg:h-10 bg-[#0B1F2A] text-white rounded-full flex items-center justify-center hover:bg-[#06202E] transition-colors"
-                aria-label="Create"
-              >
-                <FaPlus size={14} />
-              </button>
-              <button className="relative p-2 text-gray-500 hover:bg-gray-50 rounded-full">
-                <IoNotificationsOutline size={24} />
-                <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-              </button>
-              <div className="hidden sm:block w-9 h-9 rounded-full bg-gray-200 overflow-hidden">
-            <div className="flex items-center justify-end gap-4">
               {!isOverviewPage && (
                 <>
                   <button
                     type="button"
-                    className="w-10 h-10 bg-[#0B1F2A] text-white rounded-full flex items-center justify-center hover:bg-[#06202E] transition-colors"
+                    className="w-8 h-8 lg:w-10 lg:h-10 bg-[#0B1F2A] text-white rounded-full flex items-center justify-center hover:bg-[#06202E] transition-colors"
                     aria-label="Create"
                   >
                     <FaPlus size={14} />
@@ -271,7 +248,7 @@ const ProviderLayout: React.FC = () => {
                   </button>
                 </>
               )}
-              <div className="w-9 h-9 rounded-full bg-gray-200 overflow-hidden">
+              <div className="hidden sm:block w-9 h-9 rounded-full bg-gray-200 overflow-hidden">
                 {user?.profile_picture?.url ? (
                   <img
                     src={user.profile_picture.url}
