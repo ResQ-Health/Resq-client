@@ -7,7 +7,8 @@ import logo from '/icons/Logomark (1).png'
 // import profileIcon from '../../public/icons/profile.png'
 import { useGetUserProfile } from '../services/authService'
 
-import { DOCTOR_REFERRAL_URL } from '../config/api'
+import SignupChooser from './SignupChooser'
+// import { DOCTOR_REFERRAL_URL } from '../config/api'
 
 function Navbar() {
   const location = useLocation();
@@ -102,6 +103,7 @@ function Navbar() {
   } else if (isLoginPage || location.pathname === '/' || location.pathname === '/onboarding' || location.pathname === '/onboardingPatient') {
     rightContent = (
       <div className="flex items-center space-x-2 sm:space-x-4">
+        {/*
         <a
           href={DOCTOR_REFERRAL_URL}
           target="_blank"
@@ -110,14 +112,10 @@ function Navbar() {
         >
           Are you a doctor?
         </a>
-        <a
-          href={DOCTOR_REFERRAL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-3 sm:px-4 py-1.5 sm:py-2 border border-gray-300 rounded-[6px] text-gray-700 hover:text-gray-900 hover:bg-gray-50 transition-colors font-medium text-xs sm:text-sm whitespace-nowrap"
-        >
-          Sign up
-        </a>
+        */}
+        {location.pathname !== '/login' && (
+          <SignupChooser key={location.pathname} triggerClassName="px-3 sm:px-5 py-1.5 sm:py-2 border border-gray-300 rounded-[6px] text-[#06202E] font-medium text-xs sm:text-sm hover:bg-gray-50" />
+        )}
       </div>
     );
   } else if (location.pathname === '/providers/signup' || location.pathname === '/verify' || location.pathname === '/providers/verify') {

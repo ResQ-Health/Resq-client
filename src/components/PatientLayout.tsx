@@ -115,8 +115,8 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
     return (
         <div className="w-full min-h-screen">
             {/* Top navigation bar with border-y */}
-            <div className="w-screen ml-[calc(50%-50vw)] flex items-center justify-center border-y-2 border-gray-200 py-4 mb-12 relative bg-white">
-                <div className="flex gap-12 relative">
+            <div className="flex items-center justify-center border-y-2 border-gray-200 py-2 mb-5 bg-white sm:w-screen sm:ml-[calc(50%-50vw)] sm:py-4 sm:mb-12">
+                <div className="grid w-full grid-cols-4 gap-1 relative sm:flex sm:w-auto sm:gap-8 lg:gap-12">
                     {NAV_ITEMS.map((item, index) => {
                         const isMyAccount = item.path.includes('/my-account') || item.path.includes('/Myaccount');
                         const isSettings = item.path.includes('/settings');
@@ -135,7 +135,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
                                     ref={(el) => { navRefs.current[index] = el; }}
                                 >
                                     <span
-                                        className={`flex items-center gap-2 ${isItemActive(item)
+                                        className={`flex flex-col items-center gap-1 text-center text-xs sm:flex-row sm:gap-2 sm:text-base ${isItemActive(item)
                                             ? 'text-[#16202E] font-semibold'
                                             : 'text-gray-400 font-normal'
                                             }`}
@@ -155,7 +155,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
                                 ref={(el) => { navRefs.current[index] = el; }}
                             >
                                 <span
-                                    className={`flex items-center gap-2 ${isItemActive(item)
+                                    className={`flex flex-col items-center gap-1 text-center text-xs sm:flex-row sm:gap-2 sm:text-base ${isItemActive(item)
                                         ? 'text-[#16202E] font-semibold'
                                         : isDisabled
                                             ? 'text-gray-300 font-normal'
@@ -170,7 +170,7 @@ export default function PatientLayout({ children }: PatientLayoutProps) {
                     })}
                     {/* Underline for active item */}
                     <div
-                        className="bg-[#16202E] h-1 rounded absolute -bottom-4 transition-all duration-300"
+                        className="hidden sm:block bg-[#16202E] h-1 rounded absolute -bottom-4 transition-all duration-300"
                         style={sliderStyle}
                     />
                 </div>

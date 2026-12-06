@@ -733,7 +733,7 @@ export default function Myaccount() {
                   <div>
                     <h3 className="text-base font-medium text-gray-900 mb-4">Personal information</h3>
                     <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">First name</label>
                           <input
@@ -759,7 +759,7 @@ export default function Myaccount() {
                           />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">Date of birth</label>
                           <input
@@ -866,7 +866,7 @@ export default function Myaccount() {
                           required
                         />
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">City</label>
                           <input
@@ -899,7 +899,7 @@ export default function Myaccount() {
                   <div className="pt-6 border-t border-gray-100">
                     <h3 className="text-base font-medium text-gray-900 mb-4">Emergency contact</h3>
                     <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">First name</label>
                           <input
@@ -925,7 +925,7 @@ export default function Myaccount() {
                           />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone number</label>
                           <input
@@ -964,7 +964,7 @@ export default function Myaccount() {
                   <div className="pt-6 border-t border-gray-100">
                     <h3 className="text-base font-medium text-gray-900 mb-4">Next of kin</h3>
                     <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">First name</label>
                           <input
@@ -990,7 +990,7 @@ export default function Myaccount() {
                           />
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone number</label>
                           <input

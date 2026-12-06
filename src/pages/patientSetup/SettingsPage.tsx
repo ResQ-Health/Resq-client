@@ -66,7 +66,7 @@ export default function SettingsPage() {
             onClick={onClick}
             className={`w-full flex items-center justify-between p-5 hover:bg-gray-50 transition-all duration-200 group text-left border-b border-gray-50 last:border-b-0`}
         >
-            <div className="flex items-center space-x-4">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
                     isDestructive 
                         ? 'bg-red-50 text-red-600 group-hover:bg-red-100' 
@@ -93,22 +93,22 @@ export default function SettingsPage() {
                 
                 {/* Profile Header Card */}
                 <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-                    <div className="flex items-start justify-between">
-                        <div className="flex items-center space-x-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                             {profilePictureUrl ? (
                                 <img 
                                     src={profilePictureUrl} 
                                     alt={fullName} 
-                                    className="h-16 w-16 rounded-full object-cover border-4 border-blue-50"
+                                    className="h-16 w-16 shrink-0 rounded-full object-cover border-4 border-blue-50"
                                 />
                             ) : (
-                                <div className="h-16 w-16 rounded-full bg-[#06202E] text-white flex items-center justify-center text-2xl font-bold border-4 border-blue-50">
+                                <div className="h-16 w-16 shrink-0 rounded-full bg-[#06202E] text-white flex items-center justify-center text-2xl font-bold border-4 border-blue-50">
                                     {fullName.charAt(0).toUpperCase()}
                                 </div>
                             )}
                             <div>
                                 <h1 className="text-xl font-bold text-[#06202E]">{fullName}</h1>
-                                <p className="text-gray-500 text-sm">{email}</p>
+                                <p className="break-all text-gray-500 text-sm">{email}</p>
                                 <div className="mt-2">
                                     {isEmailVerified ? (
                                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-100">
