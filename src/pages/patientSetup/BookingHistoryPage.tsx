@@ -870,9 +870,9 @@ export default function BookingHistoryPage() {
 
                 {/* Tabs & Controls Container */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-1 mb-6">
-                    <div className="flex flex-col lg:flex-row gap-4 p-4">
+                    <div className="flex flex-col lg:flex-row gap-3 p-2 sm:p-4">
                         {/* Tabs */}
-                        <div className="flex p-1 bg-gray-100/50 rounded-xl overflow-x-auto no-scrollbar flex-1">
+                        <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100/50 rounded-xl sm:flex sm:overflow-x-auto no-scrollbar flex-1">
                             {[
                                 { id: 'all', label: 'All Visits', icon: MdHistory, count: allCount },
                                 { id: 'upcoming', label: 'Upcoming', icon: MdEvent, count: upcomingCount },
@@ -885,7 +885,7 @@ export default function BookingHistoryPage() {
                                         setActiveTab(tab.id as any);
                                         setCurrentPage(1);
                                     }}
-                                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 whitespace-nowrap flex-1 justify-center ${activeTab === tab.id
+                                    className={`flex items-center gap-1.5 px-2 py-2.5 rounded-lg text-xs sm:gap-2 sm:px-4 sm:text-sm font-medium transition-all duration-200 whitespace-nowrap flex-1 justify-center ${activeTab === tab.id
                                         ? 'bg-white text-[#16202E] shadow-sm'
                                         : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200/50'
                                         }`}
@@ -905,7 +905,7 @@ export default function BookingHistoryPage() {
                         {/* Search & Filters */}
                         <div className="flex gap-3 flex-wrap lg:flex-nowrap">
                             {/* Search */}
-                            <div className="relative flex-1 lg:w-64">
+                            <div className="relative w-full sm:min-w-0 sm:flex-1 lg:w-64">
                                 <input
                                     type="text"
                                     placeholder="Search..."
@@ -937,7 +937,7 @@ export default function BookingHistoryPage() {
                                     )}
                                 </button>
                                 {showFilterDropdown && (
-                                    <div className="absolute top-full right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-30 min-w-[200px] overflow-hidden py-1">
+                                    <div className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-30 min-w-[200px] overflow-hidden py-1">
                                         <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Filter by Status</div>
                                         {[
                                             { id: 'all', label: 'All Statuses', count: allCount, icon: MdFilterList, color: 'text-gray-600' },
@@ -1049,8 +1049,8 @@ export default function BookingHistoryPage() {
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead className="bg-gray-50/80 text-[11px] uppercase tracking-wider text-gray-500 font-bold border-b border-gray-100">
+                        <table role="table" className="block w-full text-left border-collapse xl:table">
+                            <thead className="hidden xl:table-header-group bg-gray-50/80 text-[11px] uppercase tracking-wider text-gray-500 font-bold border-b border-gray-100">
                                 <tr>
                                     <th className="py-3.5 pl-6 pr-4">Service & Procedure</th>
                                     <th className="py-3.5 px-4">Provider / Facility</th>
@@ -1062,10 +1062,10 @@ export default function BookingHistoryPage() {
                                     <th className="py-3.5 pl-4 pr-6 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 text-sm">
+                            <tbody role="rowgroup" className="block divide-y divide-gray-100 text-sm xl:table-row-group">
                                 {paginatedAppointments.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={8} className="p-16 text-center">
+                                    <tr role="row" className="block xl:table-row">
+                                        <td role="cell" colSpan={8} className="block p-6 text-center xl:table-cell xl:p-16">
                                             <div className="flex flex-col items-center gap-4 max-w-sm mx-auto">
                                                 <div className="w-16 h-16 bg-blue-50/60 rounded-2xl flex items-center justify-center text-blue-600 border border-blue-100/80 shadow-2xs">
                                                     <MdEvent className="w-8 h-8" />
@@ -1134,13 +1134,15 @@ export default function BookingHistoryPage() {
                                         return (
                                             <tr
                                                 key={appointment.id}
-                                                className={`group transition-colors hover:bg-slate-50/70 ${
+                                                role="row"
+                                                className={`block px-4 py-3 xl:table-row xl:p-0 group transition-colors hover:bg-slate-50/70 ${
                                                     appointmentIsToday ? 'bg-blue-50/25 border-l-4 border-l-blue-600' : ''
                                                 }`}
                                             >
                                                 {/* 1. SERVICE & DETAILS */}
-                                                <td className="py-4 pl-6 pr-4 align-middle">
-                                                    <div className="flex flex-col gap-1 min-w-[190px] max-w-[320px]">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:pl-6 xl:pr-4">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Service & Procedure</span>
+                                                    <div className="flex flex-col gap-1 min-w-0 xl:min-w-[190px] xl:max-w-[320px]">
                                                         <div className="flex items-center gap-2 flex-wrap">
                                                             <span
                                                                 onClick={() => handleViewDetails(appointment)}
@@ -1177,7 +1179,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 2. PROVIDER / FACILITY */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Provider / Facility</span>
                                                     <div className="flex items-center gap-2.5">
                                                         <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 flex items-center justify-center text-xs font-bold text-blue-700 shrink-0 shadow-2xs">
                                                             <FaHospital className="w-3.5 h-3.5 text-blue-600" />
@@ -1192,7 +1195,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 3. SCHEDULED TIME */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Scheduled Time</span>
                                                     <div className="flex flex-col gap-0.5">
                                                         <div className="flex items-center gap-1.5 font-semibold text-sm text-gray-900">
                                                             <FaCalendarAlt className="w-3 h-3 text-gray-400 shrink-0" />
@@ -1215,7 +1219,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 4. PATIENT / BENEFICIARY */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Patient</span>
                                                     {isSelfBooking ? (
                                                         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200/80">
                                                             <FaUser className="w-2.5 h-2.5 text-gray-400" />
@@ -1233,7 +1238,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 5. FEE / AMOUNT */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Fee / Amount</span>
                                                     <div className="flex flex-col">
                                                         <span className="font-bold text-gray-900 text-sm tracking-tight">
                                                             {formatAmount(getAppointmentAmount(appointment))}
@@ -1245,7 +1251,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 6. APPOINTMENT / DELIVERY STATUS (DEDICATED COLUMN) */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Status</span>
                                                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border shadow-2xs ${statusColor}`}>
                                                         {statusKey === 'in-progress' ? (
                                                             <span className="relative flex h-2 w-2">
@@ -1268,7 +1275,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 7. PAYMENT STATUS (DEDICATED COLUMN) */}
-                                                <td className="py-4 px-4 whitespace-nowrap align-middle">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:px-4 xl:whitespace-nowrap">
+                                                    <span className="mb-1 block text-xs font-medium text-gray-500 xl:hidden">Payment</span>
                                                     <div className="flex items-center gap-1.5">
                                                         <span
                                                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border shadow-2xs ${
@@ -1292,8 +1300,8 @@ export default function BookingHistoryPage() {
                                                 </td>
 
                                                 {/* 8. ACTIONS */}
-                                                <td className="py-4 pl-4 pr-6 whitespace-nowrap text-right align-middle">
-                                                    <div className="flex items-center justify-end gap-1.5">
+                                                <td role="cell" className="block break-words py-1.5 align-middle xl:table-cell xl:py-4 xl:pl-4 xl:pr-6 xl:whitespace-nowrap xl:text-right">
+                                                    <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
                                                         {!isPaid && (
                                                             <button
                                                                 onClick={() => handlePay(appointment)}

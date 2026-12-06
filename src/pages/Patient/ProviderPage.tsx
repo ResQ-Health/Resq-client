@@ -1264,7 +1264,7 @@ const ProviderPage = () => {
     }
 
     return (
-        <div className="min-h-screen w-full bg-gray-50">
+        <div className="-mx-4 min-h-screen overflow-x-clip bg-gray-50 sm:mx-0">
             <SEO
                 title={providerData.name ? `${providerData.name} - Diagnostic Center & Medical Tests` : 'Diagnostic Provider Details'}
                 description={`Book appointments at ${providerData.name}${providerData.address ? ` in ${providerData.address}` : ''}. View available scans, verified prices, working hours, and patient reviews on ResQ Health.`}
@@ -1274,15 +1274,15 @@ const ProviderPage = () => {
                 ogImage={providerData.image}
                 structuredData={providerStructuredData}
             />
-            {/* Header Banner with Overlapping Availability Card */}
-            <div className="relative  ">
+            {/* Provider banner and availability */}
+            <div className="relative">
                 {/* Banner Background */}
-                <div className="relative h-64 bg-cover bg-center" style={{ backgroundImage: `url(${providerData.image})` }}>
+                <div className="relative bg-cover bg-center" style={{ backgroundImage: `url(${providerData.image})` }}>
                     <div className="absolute inset-0 bg-black bg-opacity-40"></div>
-                    <div className="relative h-full flex items-center justify-between p-6">
-                        <div className="text-white">
-                            <h1 className="text-3xl font-bold mb-2">{providerData.name}</h1>
-                            <p className="text-lg mb-2">{providerData.address}</p>
+                    <div className="relative flex min-h-64 flex-col justify-center gap-4 p-4 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
+                        <div className="min-w-0 break-words text-white">
+                            <h1 className="mb-2 text-2xl font-bold sm:text-3xl">{providerData.name}</h1>
+                            <p className="mb-2 text-sm sm:text-lg">{providerData.address}</p>
                             <div className="flex items-center gap-2 mb-2">
                                 <span className="font-medium">{providerData.rating.score.toFixed(1)}</span>
                                 <div className="flex gap-0.5">
@@ -1292,7 +1292,7 @@ const ProviderPage = () => {
                             </div>
                             <p className="text-sm">{providerData.openStatus}</p>
                         </div>
-                        <div className="flex items-center gap-4 mr-[420px]">
+                        <div className="flex shrink-0 items-center gap-3 xl:mr-[420px] xl:gap-4">
                             <button
                                 onClick={() => {
                                     if (!isAuthenticated) {
@@ -1324,9 +1324,9 @@ const ProviderPage = () => {
                     </div>
                 </div>
 
-                {/* Overlapping Availability Card */}
-                <div className="absolute top-[40px] z-[30] right-10 w-96">
-                    <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-6">
+                {/* Availability card */}
+                <div className="mx-3 my-4 min-w-0 sm:mx-0 xl:absolute xl:right-10 xl:top-10 xl:z-30 xl:my-0 xl:w-96">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 xl:shadow-lg">
                         <h3 className="text-xl font-semibold text-gray-900 mb-4 text-center">Availability</h3>
                         <div className="border-b border-gray-200 mb-4"></div>
 
@@ -1337,7 +1337,7 @@ const ProviderPage = () => {
                                     value={selectedService}
                                     onChange={(e) => setSelectedService(e.target.value)}
                                     disabled={!providerData.services || providerData.services.length === 0}
-                                    className={`w-full px-4 py-3 border border-gray-300 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-700 ${(!providerData.services || providerData.services.length === 0) ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                                    className={`w-full min-w-0 max-w-full px-4 py-3 pr-8 border border-gray-300 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-700 ${(!providerData.services || providerData.services.length === 0) ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                                 >
                                     {(!providerData.services || providerData.services.length === 0) ? (
                                         <option value="">No services available</option>
@@ -1543,9 +1543,9 @@ const ProviderPage = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="bg-white px-16 border-b sticky top-0 z-20">
+            <div className="sticky top-0 z-20 border-b bg-white px-2 sm:px-6 xl:px-16">
                 <div className="max-w-7xl">
-                    <div className="flex space-x-8">
+                    <div className="grid grid-cols-3 sm:flex sm:gap-8">
                         {['About', 'Practice Information', 'Contact'].map((tab) => (
                             <button
                                 key={tab}
@@ -1555,7 +1555,7 @@ const ProviderPage = () => {
                                         element.scrollIntoView({ behavior: 'smooth' });
                                     }
                                 }}
-                                className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors ${activeTab === tab
+                                className={`px-1 py-3 border-b-2 font-medium text-xs transition-colors sm:px-2 sm:py-4 sm:text-sm ${activeTab === tab
                                     ? 'border-[#06202E] text-[#06202E]'
                                     : 'border-transparent text-gray-500 hover:text-gray-700'
                                     }`}
@@ -1568,11 +1568,11 @@ const ProviderPage = () => {
             </div>
 
             {/* Main Content */}
-            <div className="max-w-[850px] w-full bg-white px-8 py-8">
+            <div className="w-full min-w-0 break-words bg-white px-3 py-6 sm:px-6 xl:w-[calc(100%-26.5rem)] xl:max-w-[850px] xl:px-8 xl:py-8">
                 {/* About Section */}
                 <section id="About" className="mb-16">
                     <div className="flex items-start border-b border-gray-200 pb-8">
-                        <div className="flex-1 p-6">
+                        <div className="min-w-0 flex-1 sm:p-4 xl:p-6">
                             <div className="flex items-start gap-4 mb-4">
                                 <div className="w-14 h-14 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center shrink-0">
                                     {providerData.logoUrl ? (
@@ -1591,7 +1591,7 @@ const ProviderPage = () => {
                                     <h2 className="text-2xl font-bold text-gray-900">
                                         About {providerData.name}
                                     </h2>
-                                    <div className="text-sm text-gray-500 mt-1 truncate">
+                                    <div className="mt-1 break-words text-sm text-gray-500">
                                         {providerData.practiceInfo?.contactDetails?.address || providerData.address}
                                     </div>
                                 </div>
@@ -1621,7 +1621,7 @@ const ProviderPage = () => {
                             </div>
                         </div>
                         {providerData.logoUrl && (
-                            <div className="w-36 h-36 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden flex-shrink-0">
+                            <div className="hidden h-36 w-36 shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 lg:block">
                                 <img
                                     src={providerData.logoUrl}
                                     alt={`${providerData.name} logo`}
@@ -1793,7 +1793,7 @@ const ProviderPage = () => {
                                             const isExpanded = expandedServiceKey === key;
                                             return (
                                                 <div key={key} className="rounded-xl border border-gray-100 bg-white hover:border-gray-200 transition-colors">
-                                                    <div className="p-4 flex items-start justify-between gap-4">
+                                                    <div className="flex flex-col items-start justify-between gap-3 p-3 sm:flex-row sm:gap-4 sm:p-4">
                                                         <div className="min-w-0">
                                                             <div className="flex items-center gap-2 flex-wrap">
                                                                 <div className="text-sm font-semibold text-gray-900 truncate">
@@ -1812,7 +1812,7 @@ const ProviderPage = () => {
                                                             )}
                                                         </div>
 
-                                                        <div className="flex items-center gap-3 shrink-0">
+                                                        <div className="flex shrink-0 flex-wrap items-center gap-3">
                                                             {!!service.price && (
                                                                 <span className="text-sm font-bold text-emerald-600 whitespace-nowrap">
                                                                     {service.price}
@@ -1965,14 +1965,14 @@ const ProviderPage = () => {
                                         <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                         </svg>
-                                        <span className="text-gray-700">{providerData.practiceInfo?.contactDetails.email || ''}</span>
+                                        <span className="min-w-0 [overflow-wrap:anywhere] text-gray-700">{providerData.practiceInfo?.contactDetails.email || ''}</span>
                                     </div>
 
                                     <div className="flex items-center space-x-3">
                                         <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9v-9m0-9v9m0 9c-5 0-9-4-9-9s4-9 9-9" />
                                         </svg>
-                                        <span className="text-gray-700">{providerData.practiceInfo?.contactDetails.website || ''}</span>
+                                        <span className="min-w-0 [overflow-wrap:anywhere] text-gray-700">{providerData.practiceInfo?.contactDetails.website || ''}</span>
                                     </div>
                                 </div>
                             </div>
@@ -2200,7 +2200,7 @@ const ProviderPage = () => {
                                             return (
                                                 <div key={idx} className="flex gap-3 text-sm text-gray-800 leading-7">
                                                     <div className="mt-[10px] h-1.5 w-1.5 rounded-full bg-[#06202E] shrink-0" />
-                                                    <div className="whitespace-pre-wrap">{content}</div>
+                                                    <div className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{content}</div>
                                                 </div>
                                             );
                                         }
@@ -2224,7 +2224,7 @@ const ProviderPage = () => {
 
                             return (
                                 <div className="space-y-4">
-                                    <div className="flex items-start justify-between gap-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
                                         <div>
                                             <h4 className="text-xl font-bold text-[#06202E]">Booking policy</h4>
                                             <p className="text-sm text-gray-600 mt-1">
@@ -2782,7 +2782,7 @@ const ProviderPage = () => {
                         </div>
 
                         {/* Modal Content */}
-                        <div className="p-6 overflow-y-auto">
+                        <div className="overflow-y-auto p-3 sm:p-6">
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                                 {/* Calendar Section */}
                                 <div>
@@ -2848,7 +2848,7 @@ const ProviderPage = () => {
                                             const isSelected = selectedDate === iso;
                                             const wh = getWHForDate(iso);
                                             const isWeekdayAvailable = !!wh?.isAvailable;
-                                            const baseClasses = 'p-2 text-sm rounded-md transition-colors';
+                                            const baseClasses = 'min-w-0 px-0.5 py-2 text-xs sm:p-2 sm:text-sm rounded-md transition-colors';
                                             let stateClasses = '';
                                             if (!isCurrentMonth) {
                                                 stateClasses = 'text-gray-400';

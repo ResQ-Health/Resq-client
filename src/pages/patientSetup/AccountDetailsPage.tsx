@@ -104,7 +104,7 @@ export default function AccountDetailsPage() {
                                 <div>
                                     <h3 className="text-lg mb-6">Personal information</h3>
                                     <div className="space-y-6">
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">First name</label>
                                                 <input
@@ -128,7 +128,7 @@ export default function AccountDetailsPage() {
                                                 />
                                             </div>
                                         </div>
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">Date of birth</label>
                                                 <input
@@ -214,7 +214,7 @@ export default function AccountDetailsPage() {
                                                 placeholder="Enter address"
                                             />
                                         </div>
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">City</label>
                                                 <input
@@ -245,7 +245,7 @@ export default function AccountDetailsPage() {
                                 <div>
                                     <h3 className="text-lg mb-6">Emergency contact</h3>
                                     <div className="space-y-6">
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">First name</label>
                                                 <input
@@ -263,7 +263,7 @@ export default function AccountDetailsPage() {
                                                 />
                                             </div>
                                         </div>
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">Phone number</label>
                                                 <input
@@ -286,7 +286,7 @@ export default function AccountDetailsPage() {
                                 <div>
                                     <h3 className="text-lg mb-6">Next of kin</h3>
                                     <div className="space-y-6">
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">First name</label>
                                                 <input
@@ -304,7 +304,7 @@ export default function AccountDetailsPage() {
                                                 />
                                             </div>
                                         </div>
-                                        <div className="flex gap-6">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
                                             <div className="flex-1">
                                                 <label className="block text-gray-600 text-sm mb-2">Phone number</label>
                                                 <input
