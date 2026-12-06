@@ -417,12 +417,15 @@ const registerUser = async (req, res) => {
 
         // Check if user already exists by email or phone across every account type.
         let userExists = null;
+        let matchedBy = null;
         if (normalizedEmail) {
             userExists = await User.findOne({ email: normalizedEmail });
+            if (userExists) matchedBy = 'email';
         }
 
         if (!userExists && normalizedPhoneNumber) {
             userExists = await User.findOne({ phone_number: normalizedPhoneNumber });
+            if (userExists) matchedBy = 'phone';
         }
 
         if (userExists) {
@@ -516,11 +519,12 @@ const registerUser = async (req, res) => {
             // Log for debugging
             console.log(`[Registration] User already exists with email: ${userExists.email || normalizedEmail}, user_type: ${userExists.user_type}, id: ${userExists.id}`);
 
-            // Provide more helpful error message
+            // Provide more helpful error message indicating which field actually matched
             const existingUserType = userExists.user_type || 'user';
-            return res.status(400).json({
+            const conflictField = matchedBy === 'phone' ? 'phone number' : 'email';
+            return res.status(matchedBy === 'phone' ? 409 : 400).json({
                 success: false,
-                message: `An account with this ${normalizedEmail ? 'email' : 'phone number'} already exists. Please try logging in instead.`,
+                message: `An account with this ${conflictField} already exists. Please try logging in instead.`,
                 hint: existingUserType === 'Patient'
                     ? 'If you registered with Google, please use Google Sign In.'
                     : 'If you forgot your password, use the forgot password feature.'
