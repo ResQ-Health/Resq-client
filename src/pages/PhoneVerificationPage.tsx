@@ -25,7 +25,6 @@ const PhoneVerificationPage: React.FC = () => {
   const [deliveryChannel, setDeliveryChannel] = useState<'whatsapp' | 'email'>('whatsapp');
   const [sentVia, setSentVia] = useState<'whatsapp' | 'email' | null>(null);
   const [fallbackUsed, setFallbackUsed] = useState(false);
-  const [isChangingPhone, setIsChangingPhone] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const isVerified = user?.phone_verified === true && Boolean(user.phone_number);
@@ -80,7 +79,6 @@ const PhoneVerificationPage: React.FC = () => {
         phone_verified: response.data?.phone_verified === true,
       });
       setCodeSent(false);
-      setIsChangingPhone(false);
       setOtp('');
       toast.success(response.message);
     } catch (error) {
@@ -112,18 +110,18 @@ const PhoneVerificationPage: React.FC = () => {
     <main className="min-h-[calc(100vh-theme(spacing.16))] flex items-center justify-center bg-[#F6F8FA] px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-7 shadow-sm">
         <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#06202E]">
-          {isVerified && !isChangingPhone ? <FiCheckCircle size={24} /> : <FiShield size={24} />}
+          {isVerified ? <FiCheckCircle size={24} /> : <FiShield size={24} />}
         </div>
         <h1 className="text-2xl font-bold text-[#06202E]">
-          {isVerified && !isChangingPhone ? 'Phone number verified' : 'Verify your phone number'}
+          {isVerified ? 'Phone number verified' : 'Verify your phone number'}
         </h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">
-          {isVerified && !isChangingPhone
+          {isVerified
             ? `Your account phone number ${user?.phone_number || ''} is verified.`
             : 'We can send your one-time verification code via WhatsApp or email. Check either your WhatsApp or email inbox to verify your account.'}
         </p>
 
-        {isVerified && !isChangingPhone ? (
+        {isVerified ? (
           <div className="mt-6 space-y-3">
             <button
               type="button"
@@ -131,13 +129,6 @@ const PhoneVerificationPage: React.FC = () => {
               className="w-full rounded-lg bg-[#06202E] px-4 py-3 text-sm font-semibold text-white hover:bg-[#0b3448]"
             >
               Continue to your account
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsChangingPhone(true)}
-              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Change phone number
             </button>
           </div>
         ) : (
