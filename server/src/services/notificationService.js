@@ -1,6 +1,17 @@
 // src/services/notificationService.js
 
-const { sendPlainTextEmail, sendEmailWithAttachment, sendEmail } = require('../config/email');
+const {
+    EMAIL_CHANNELS,
+    sendPlainTextEmail: baseSendPlainTextEmail,
+    sendEmailWithAttachment: baseSendEmailWithAttachment,
+    sendEmail: baseSendEmail
+} = require('../config/email');
+
+// All appointment, booking, payment, and receipt emails use the bookings mailbox
+const BOOKING_EMAIL_OPTIONS = { channel: EMAIL_CHANNELS.BOOKINGS };
+const sendEmail = (to, subject, html) => baseSendEmail(to, subject, html, BOOKING_EMAIL_OPTIONS);
+const sendPlainTextEmail = (to, subject, text) => baseSendPlainTextEmail(to, subject, text, BOOKING_EMAIL_OPTIONS);
+const sendEmailWithAttachment = (to, subject, html, attachment) => baseSendEmailWithAttachment(to, subject, html, attachment, BOOKING_EMAIL_OPTIONS);
 const { getFrontendUrl } = require('../config/frontendUrl');
 
 // From appointmentController.js
