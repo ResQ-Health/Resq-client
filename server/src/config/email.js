@@ -1,11 +1,7 @@
 // Email configuration and utility functions
 const nodemailer = require('nodemailer');
 const { getFrontendUrl } = require('./frontendUrl');
-const {
-    renderOtpEmail,
-    renderPasswordResetEmail,
-    renderOffersEmail
-} = require('./emailTemplates');
+const { renderTemplate } = require('./emailTemplates');
 
 // Cache transporters per channel to reuse connections (connection pooling)
 const cachedTransporters = {};
@@ -257,6 +253,36 @@ const sendPlainTextEmail = async (to, subject, text, options = {}) => {
 };
 
 /**
+ * Render and send any registered ResQ Health email template by key.
+ * Automatically routes to the template's configured Zoho mailbox (noreply vs bookings),
+ * attaches inline brand illustrations, and supports optional PDF attachment + per-call overrides.
+ *
+ * @param {string} templateKey - Key from EMAIL_TEMPLATE_REGISTRY (e.g. 'booking.confirmed_patient')
+ * @param {string} to - Recipient email address
+ * @param {Object} data - Dynamic data passed to the template's build(data)
+ * @param {Object} options - Optional { overrides, attachment, channel, retries }
+ * @returns {Promise} - Nodemailer send result
+ */
+const sendTemplatedEmail = async (templateKey, to, data = {}, options = {}) => {
+    const rendered = renderTemplate(templateKey, data, options.overrides || {});
+    const targetChannel = options.channel || rendered.channel || EMAIL_CHANNELS.NOREPLY;
+
+    if (options.attachment) {
+        return await sendEmailWithAttachment(to, rendered.subject, rendered.html, options.attachment, {
+            channel: targetChannel,
+            retries: options.retries,
+            attachments: rendered.attachments
+        });
+    }
+
+    return await sendEmail(to, rendered.subject, rendered.html, {
+        channel: targetChannel,
+        retries: options.retries,
+        attachments: rendered.attachments
+    });
+};
+
+/**
  * Send OTP verification email
  * @param {string} to - Recipient email
  * @param {string} otp - OTP code
@@ -264,16 +290,10 @@ const sendPlainTextEmail = async (to, subject, text, options = {}) => {
  * @returns {Promise} - Email send result
  */
 const sendOTPEmail = async (to, otp, providerName) => {
-    const subject = 'Verify your account · ResQ Health';
-    const { html, attachments } = renderOtpEmail({
+    return await sendTemplatedEmail('auth.otp_verification', to, {
         name: providerName,
         otp,
         expiresText: '1 hour'
-    });
-
-    return await sendEmail(to, subject, html, {
-        channel: EMAIL_CHANNELS.NOREPLY,
-        attachments
     });
 };
 
@@ -375,15 +395,9 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
     console.log(`[Password Reset Email] Base URL: ${resetLink.split('/reset-password')[0]}`);
     console.log(`[Password Reset Email] Reset link: ${resetLink.substring(0, 65)}...`);
 
-    const subject = 'Reset your password · ResQ Health';
-    const { html, attachments } = renderPasswordResetEmail({
+    return await sendTemplatedEmail('auth.password_reset', to, {
         name: userName,
         resetLink
-    });
-
-    return await sendEmail(to, subject, html, {
-        channel: EMAIL_CHANNELS.NOREPLY,
-        attachments
     });
 };
 
@@ -457,22 +471,17 @@ const sendEmailWithAttachment = async (to, subject, html, attachment, options = 
  * @returns {Promise} - Email send result
  */
 const sendExclusiveOffersEmail = async (to, userName = 'Valued Customer', offerBody = '') => {
-    const subject = 'Exclusive Offers · ResQ Health';
-    const { html, attachments } = renderOffersEmail({
-        name: userName,
+    return await sendTemplatedEmail('engagement.exclusive_offers', to, {
+        recipientName: userName,
         offerHtml: offerBody,
         ctaUrl: getFrontendUrl()
-    });
-
-    return await sendEmail(to, subject, html, {
-        channel: EMAIL_CHANNELS.NOREPLY,
-        attachments
     });
 };
 
 module.exports = {
     EMAIL_CHANNELS,
     sendEmail,
+    sendTemplatedEmail,
     sendPlainTextEmail,
     sendOTPEmail,
     sendPasswordResetEmail,
