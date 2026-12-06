@@ -1,8 +1,5 @@
-const path = require('path');
-const fs = require('fs');
 const { getFrontendUrl } = require('../frontendUrl');
-
-const ASSETS_DIR = path.join(__dirname, '..', '..', 'assets', 'email');
+const { getAssetBuffer } = require('./assets');
 
 /**
  * Central brand & visual tokens for ResQ Email Kit (Direction 03 · "The Friendly Healthcare").
@@ -76,21 +73,24 @@ const resolveAssets = (illustrationKey = 'booking') => {
     }
 
     const attachments = [];
-    const logoPath = path.join(ASSETS_DIR, EMAIL_THEME.logo.file);
-    if (fs.existsSync(logoPath)) {
+    const logoBuffer = getAssetBuffer('logo');
+    if (logoBuffer) {
         attachments.push({
             filename: 'resq-logo.png',
-            path: logoPath,
+            content: logoBuffer,
+            contentType: 'image/png',
             cid: 'resq-logo',
             contentDisposition: 'inline'
         });
     }
 
-    const illusPath = path.join(ASSETS_DIR, illus.file);
-    if (fs.existsSync(illusPath)) {
+    const illusKey = EMAIL_THEME.illustrations[illustrationKey] ? illustrationKey : 'booking';
+    const illusBuffer = getAssetBuffer(illusKey);
+    if (illusBuffer) {
         attachments.push({
             filename: illus.file,
-            path: illusPath,
+            content: illusBuffer,
+            contentType: 'image/png',
             cid: 'resq-illus',
             contentDisposition: 'inline'
         });
