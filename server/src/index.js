@@ -96,14 +96,30 @@ const allowedOrigins = [
   "https://resq-health-referral-system.vercel.app",
   "http://localhost:5173",               // Local dev
   "http://localhost:5174",
-  "http://localhost:3000"
+  "http://localhost:3000",
+  ...(process.env.CORS_ALLOWED_ORIGINS
+    ? process.env.CORS_ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+    : [])
+];
+
+const allowedOriginPatterns = [
+  // ResQ subdomains (e.g. staging.resqhealth.africa)
+  /^https:\/\/([a-z0-9-]+\.)?resqhealth\.africa$/,
+  // Vercel preview / branch deployments for ResQ client
+  /^https:\/\/resq-client(?:-[a-z0-9-]+)?-kelvinomohs-projects\.vercel\.app$/,
+  /^https:\/\/resq-client-git-[a-z0-9-]+\.vercel\.app$/,
+  // Vercel preview deployments for clinician referral portal
+  /^https:\/\/resq-health-referral-system(?:-[a-z0-9-]+)?\.vercel\.app$/
 ];
 
 const corsOptions = {
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1) {
+    if (
+      allowedOrigins.indexOf(origin) !== -1 ||
+      allowedOriginPatterns.some((pattern) => pattern.test(origin))
+    ) {
       return callback(null, true);
     }
     // Allow any localhost port in non-production
