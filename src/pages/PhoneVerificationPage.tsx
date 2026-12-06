@@ -22,6 +22,9 @@ const PhoneVerificationPage: React.FC = () => {
   );
   const [otp, setOtp] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  const [deliveryChannel, setDeliveryChannel] = useState<'whatsapp' | 'email'>('whatsapp');
+  const [sentVia, setSentVia] = useState<'whatsapp' | 'email' | null>(null);
+  const [fallbackUsed, setFallbackUsed] = useState(false);
   const [isChangingPhone, setIsChangingPhone] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -33,8 +36,7 @@ const PhoneVerificationPage: React.FC = () => {
     }
   }, [navigate, user?.email, user?.email_verified]);
 
-  const handleSendCode = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const sendCode = async (channel: 'whatsapp' | 'email') => {
     const normalizedPhone = normalizePhoneNumber(phone, phoneCountry);
     if (!normalizedPhone) {
       toast.error('Enter a valid phone number for the selected country.');
@@ -43,9 +45,12 @@ const PhoneVerificationPage: React.FC = () => {
 
     setIsSending(true);
     try {
-      const response = await requestPhoneOTP(normalizedPhone);
+      const response = await requestPhoneOTP(normalizedPhone, channel);
+      const actualChannel = response.data?.delivery_channel || channel;
       setPhone(response.data?.phone_number || normalizedPhone);
       setPhoneCountry(getCountryForPhoneNumber(response.data?.phone_number || normalizedPhone) || phoneCountry);
+      setSentVia(actualChannel);
+      setFallbackUsed(Boolean(response.data?.fallback_used));
       setCodeSent(true);
       toast.success(response.message);
     } catch (error) {
@@ -55,10 +60,15 @@ const PhoneVerificationPage: React.FC = () => {
     }
   };
 
+  const handleSendCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await sendCode(deliveryChannel);
+  };
+
   const handleVerifyCode = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^\d{6}$/.test(otp)) {
-      toast.error('Enter the 6-digit code sent to your WhatsApp.');
+      toast.error('Enter the 6-digit code sent to your WhatsApp or email.');
       return;
     }
 
@@ -110,7 +120,7 @@ const PhoneVerificationPage: React.FC = () => {
         <p className="mt-2 text-sm leading-6 text-gray-600">
           {isVerified && !isChangingPhone
             ? `Your account phone number ${user?.phone_number || ''} is verified.`
-            : 'We will send a one-time code to your WhatsApp. Phone verification is required to use your patient or provider account.'}
+            : 'We can send your one-time verification code via WhatsApp or email. Check either your WhatsApp or email inbox to verify your account.'}
         </p>
 
         {isVerified && !isChangingPhone ? (
@@ -141,23 +151,84 @@ const PhoneVerificationPage: React.FC = () => {
                 onChange={(value) => {
                   setPhone(value);
                   setCodeSent(false);
+                  setSentVia(null);
+                  setFallbackUsed(false);
                 }}
                 onCountryChange={setPhoneCountry}
               />
+
+              <div>
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Receive code via
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryChannel('whatsapp')}
+                    className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                      deliveryChannel === 'whatsapp'
+                        ? 'border-[#06202E] bg-[#06202E] text-white'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryChannel('email')}
+                    className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                      deliveryChannel === 'email'
+                        ? 'border-[#06202E] bg-[#06202E] text-white'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    Email
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={isSending}
                 className="w-full rounded-lg bg-[#06202E] px-4 py-3 text-sm font-semibold text-white hover:bg-[#0b3448] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSending ? 'Sending code...' : codeSent ? 'Resend code on WhatsApp' : 'Send code on WhatsApp'}
+                {isSending
+                  ? 'Sending code...'
+                  : codeSent
+                    ? `Resend code via ${deliveryChannel === 'email' ? 'Email' : 'WhatsApp'}`
+                    : `Send code via ${deliveryChannel === 'email' ? 'Email' : 'WhatsApp'}`}
               </button>
             </form>
 
             {codeSent && (
               <form onSubmit={handleVerifyCode} className="mt-5 space-y-4">
+                <div className="rounded-lg border border-blue-100 bg-blue-50 px-3.5 py-2.5 text-xs leading-5 text-[#06202E]">
+                  {sentVia === 'email' ? (
+                    <>
+                      {fallbackUsed ? 'WhatsApp was unavailable, so we sent your code to ' : 'Code sent to '}
+                      <strong>{user?.email || 'your email'}</strong>. Check your email inbox (or spam folder).
+                    </>
+                  ) : (
+                    <>
+                      Code sent to your <strong>WhatsApp</strong>. Didn&apos;t get it?{' '}
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => {
+                          setDeliveryChannel('email');
+                          void sendCode('email');
+                        }}
+                        className="font-semibold underline hover:opacity-80 disabled:opacity-50"
+                      >
+                        Send to email instead
+                      </button>
+                      .
+                    </>
+                  )}
+                </div>
                 <div>
                   <label htmlFor="phone-otp" className="mb-1.5 block text-sm font-medium text-gray-700">
-                    6-digit verification code
+                    6-digit verification code (WhatsApp or email)
                   </label>
                   <input
                     id="phone-otp"

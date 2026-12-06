@@ -34,6 +34,8 @@ export interface PhoneOtpResponse {
         phone_number: string;
         phone_verified: boolean;
         user_type?: string;
+        delivery_channel?: 'whatsapp' | 'email';
+        fallback_used?: boolean;
     };
 }
 
@@ -266,8 +268,14 @@ export const resendOTP = async (data: ResendOTPRequest): Promise<ResendOTPRespon
     }
 };
 
-export const requestPhoneOTP = async (phone_number: string): Promise<PhoneOtpResponse> => {
-    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.REQUEST_PHONE_OTP, { phone_number });
+export const requestPhoneOTP = async (
+    phone_number: string,
+    delivery_channel?: 'whatsapp' | 'email'
+): Promise<PhoneOtpResponse> => {
+    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.REQUEST_PHONE_OTP, {
+        phone_number,
+        ...(delivery_channel ? { delivery_channel } : {}),
+    });
     return response.data;
 };
 

@@ -24,7 +24,7 @@ try {
 
 const admin = require('firebase-admin');
 const PasswordResetToken = require('../models/PasswordResetToken');
-const { sendPasswordResetEmail, generateOTP } = require('../config/email');
+const { sendPasswordResetEmail, sendOTPEmail, generateOTP } = require('../config/email');
 const { getFrontendUrl } = require('../config/frontendUrl');
 const { sendWhatsAppOTP } = require('../config/reawap');
 const OTP = require('../models/OTP');
@@ -681,6 +681,12 @@ const requestPhoneVerification = async (req, res) => {
             });
         }
 
+        const requestedChannel = String(req.body.delivery_channel || '').trim().toLowerCase();
+        const defaultChannel = (process.env.OTP_DELIVERY_CHANNEL || 'whatsapp').trim().toLowerCase();
+        const preferredChannel = requestedChannel === 'email' || requestedChannel === 'whatsapp'
+            ? requestedChannel
+            : (defaultChannel === 'email' ? 'email' : 'whatsapp');
+
         await OTP.deleteMany({ user_id: user.id, purpose: 'phone' });
         const otp = generateOTP();
         const otpRecord = await OTP.create({
@@ -689,30 +695,88 @@ const requestPhoneVerification = async (req, res) => {
             phone_number: phoneNumber,
             otp,
             purpose: 'phone',
-            delivery_channel: 'whatsapp'
+            delivery_channel: preferredChannel
         });
 
-        try {
-            await sendWhatsAppOTP(phoneNumber, otp, user.full_name);
-        } catch (deliveryError) {
-            await OTP.deleteOne({ _id: otpRecord._id });
-            console.error('[Phone Verification] WhatsApp delivery failed:', deliveryError.message);
-            return res.status(502).json({
-                success: false,
-                message: 'Could not send the verification code. Check that the number is registered on WhatsApp and try again.',
-                data: {
-                    phone_number: phoneNumber,
-                    phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+        let deliveredChannel = preferredChannel;
+        let fallbackUsed = false;
+
+        if (preferredChannel === 'email') {
+            if (!user.email) {
+                await OTP.deleteOne({ _id: otpRecord._id });
+                return res.status(400).json({
+                    success: false,
+                    message: 'No email address is linked to this account.'
+                });
+            }
+
+            try {
+                await sendOTPEmail(user.email, otp, user.full_name);
+            } catch (emailError) {
+                await OTP.deleteOne({ _id: otpRecord._id });
+                console.error('[Phone Verification] Email delivery failed:', emailError.message);
+                return res.status(502).json({
+                    success: false,
+                    message: 'Could not send the verification code to your email. Please try WhatsApp or try again shortly.',
+                    data: {
+                        phone_number: phoneNumber,
+                        phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                    }
+                });
+            }
+        } else {
+            try {
+                await sendWhatsAppOTP(phoneNumber, otp, user.full_name);
+            } catch (deliveryError) {
+                console.error('[Phone Verification] WhatsApp delivery failed:', deliveryError.message);
+
+                if (user.email) {
+                    try {
+                        await sendOTPEmail(user.email, otp, user.full_name);
+                        deliveredChannel = 'email';
+                        fallbackUsed = true;
+                        otpRecord.delivery_channel = 'email';
+                        await otpRecord.save();
+                    } catch (emailError) {
+                        await OTP.deleteOne({ _id: otpRecord._id });
+                        console.error('[Phone Verification] Email fallback also failed:', emailError.message);
+                        return res.status(502).json({
+                            success: false,
+                            message: 'Could not send the verification code via WhatsApp or email. Please try again shortly.',
+                            data: {
+                                phone_number: phoneNumber,
+                                phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                            }
+                        });
+                    }
+                } else {
+                    await OTP.deleteOne({ _id: otpRecord._id });
+                    return res.status(502).json({
+                        success: false,
+                        message: 'Could not send the verification code. Check that the number is registered on WhatsApp and try again.',
+                        data: {
+                            phone_number: phoneNumber,
+                            phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                        }
+                    });
                 }
-            });
+            }
         }
+
+        const successMessage = fallbackUsed
+            ? 'WhatsApp delivery is unavailable right now, so we sent your verification code to your email instead. Please check your email.'
+            : deliveredChannel === 'email'
+                ? 'Verification code sent to your email. Please check your inbox or spam folder.'
+                : 'Verification code sent on WhatsApp.';
 
         return res.status(200).json({
             success: true,
-            message: 'Verification code sent on WhatsApp.',
+            message: successMessage,
             data: {
                 phone_number: phoneNumber,
-                phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                phone_verified: user.phone_verified === true && Boolean(user.phone_number),
+                delivery_channel: deliveredChannel,
+                fallback_used: fallbackUsed
             }
         });
     } catch (error) {
