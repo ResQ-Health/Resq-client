@@ -12,7 +12,9 @@ export interface RegisterRequest {
 }
 
 export interface LoginRequest {
-    email: string;
+    identifier?: string;
+    email?: string;
+    phone_number?: string;
     password: string;
 }
 

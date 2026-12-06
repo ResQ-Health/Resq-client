@@ -1,5 +1,6 @@
 // Validation middleware using Zod
 const { z } = require('zod');
+const { normalizePhoneNumber } = require('../utils/phoneNumber');
 
 // User registration schema
 const registerSchema = z.object({
@@ -41,10 +42,40 @@ const providerSchema = z.object({
     metadata: z.record(z.any()).optional()
 });
 
-// User login schema
+// User login schema (supports email or phone number via identifier, email, or phone_number)
 const loginSchema = z.object({
-    email: z.string().email({ message: 'Invalid email address' }),
+    identifier: z.string().trim().optional(),
+    email: z.string().trim().optional(),
+    phone_number: z.string().trim().optional(),
     password: z.string().min(1, { message: 'Password is required' })
+}).superRefine((data, context) => {
+    const raw = (data.identifier || data.email || data.phone_number || '').trim();
+    if (!raw) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['identifier'],
+            message: 'Email address or phone number is required'
+        });
+        return;
+    }
+
+    const isEmail = raw.includes('@');
+    if (isEmail) {
+        const emailCheck = z.string().email().safeParse(raw);
+        if (!emailCheck.success) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['email'],
+                message: 'Please enter a valid email address or phone number'
+            });
+        }
+    } else if (!normalizePhoneNumber(raw)) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['phone_number'],
+            message: 'Please enter a valid email address or phone number'
+        });
+    }
 });
 
 // OTP verification schema

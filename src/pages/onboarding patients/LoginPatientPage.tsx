@@ -21,13 +21,23 @@ function LoginPatientPage() {
   const loginMutation = useLogin();
   const oauthLoginMutation = useOAuthLogin();
 
+  const isValidIdentifier = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    if (trimmed.includes('@')) {
+      return /\S+@\S+\.\S+/.test(trimmed);
+    }
+    const digitsOnly = trimmed.replace(/[\s\-()]/g, '');
+    return /^\+?\d{7,15}$/.test(digitsOnly);
+  };
+
   const validateForm = () => {
     const newErrors: { email?: string; password?: string } = {};
 
-    if (!formData.email) {
-      newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email address';
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email address or phone number is required';
+    } else if (!isValidIdentifier(formData.email)) {
+      newErrors.email = 'Please enter a valid email address or phone number';
     }
 
     if (!formData.password) {
@@ -63,7 +73,18 @@ function LoginPatientPage() {
       return;
     }
 
-    loginMutation.mutate(formData, {
+    const trimmedIdentifier = formData.email.trim();
+    const isEmailInput = trimmedIdentifier.includes('@');
+
+    loginMutation.mutate(
+      {
+        identifier: isEmailInput ? trimmedIdentifier.toLowerCase() : trimmedIdentifier,
+        ...(isEmailInput
+          ? { email: trimmedIdentifier.toLowerCase() }
+          : { phone_number: trimmedIdentifier }),
+        password: formData.password,
+      },
+      {
       onSuccess: (data) => {
         // Update auth context
         login(data.data.token, data.data);
@@ -205,17 +226,18 @@ function LoginPatientPage() {
           <hr className="flex-1 border-t border-gray-300" />
         </div>
 
-        {/* Email & Password fields */}
+        {/* Email / Phone & Password fields */}
         <form onSubmit={handleSubmit} className="flex flex-col w-full gap-[24px]">
           <div className="flex flex-col">
-            <label htmlFor="email" className="text-gray-700 mb-1">Email address</label>
+            <label htmlFor="email" className="text-gray-700 mb-1">Email address or phone number</label>
             <input
-              type="email"
+              type="text"
               id="email"
               name="email"
               value={formData.email}
               onChange={handleInputChange}
-              placeholder="Joshuanasiru@yandex.com"
+              placeholder="name@example.com or +234 801 234 5678"
+              autoComplete="username"
               className={`w-full h-[40px] border rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-primary/20 ${errors.email ? 'border-red-500' : 'border-gray-300'
                 }`}
             />
