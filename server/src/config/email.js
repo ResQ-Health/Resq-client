@@ -16,25 +16,25 @@ const EMAIL_CHANNELS = {
  * - 'bookings': Appointment, booking, payment, and receipt emails (bookings@resqhealth.africa)
  */
 const getChannelConfig = (channel = EMAIL_CHANNELS.NOREPLY) => {
-    const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-    const smtpPort = parseInt(process.env.SMTP_PORT, 10) || 587;
-    const useSecure = smtpPort === 465 || process.env.SMTP_SECURE === 'true';
+    const smtpHost = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+    const smtpPort = parseInt(String(process.env.SMTP_PORT || '').trim(), 10) || 587;
+    const useSecure = smtpPort === 465 || String(process.env.SMTP_SECURE || '').trim() === 'true';
 
-    const defaultUser = process.env.SMTP_USER || process.env.EMAIL_USER;
-    const defaultPass = process.env.SMTP_PASS || process.env.EMAIL_PASSWORD;
-    const defaultFrom = process.env.EMAIL_FROM || defaultUser;
+    const defaultUser = (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
+    const defaultPass = (process.env.SMTP_PASS || process.env.EMAIL_PASSWORD || '').trim();
+    const defaultFrom = (process.env.EMAIL_FROM || defaultUser || '').trim();
 
     if (channel === EMAIL_CHANNELS.BOOKINGS) {
-        const bookingsUser = process.env.BOOKINGS_SMTP_USER || defaultUser;
-        const bookingsPass = process.env.BOOKINGS_SMTP_PASS || defaultPass;
-        const bookingsFrom = process.env.BOOKINGS_EMAIL_FROM || bookingsUser;
+        const bookingsUser = (process.env.BOOKINGS_SMTP_USER || defaultUser || '').trim();
+        const bookingsPass = (process.env.BOOKINGS_SMTP_PASS || defaultPass || '').trim();
+        const bookingsFrom = (process.env.BOOKINGS_EMAIL_FROM || bookingsUser || '').trim();
 
         return {
             channel: EMAIL_CHANNELS.BOOKINGS,
-            host: process.env.BOOKINGS_SMTP_HOST || smtpHost,
-            port: parseInt(process.env.BOOKINGS_SMTP_PORT, 10) || smtpPort,
+            host: (process.env.BOOKINGS_SMTP_HOST || smtpHost).trim(),
+            port: parseInt(String(process.env.BOOKINGS_SMTP_PORT || '').trim(), 10) || smtpPort,
             secure: process.env.BOOKINGS_SMTP_SECURE
-                ? process.env.BOOKINGS_SMTP_SECURE === 'true'
+                ? String(process.env.BOOKINGS_SMTP_SECURE).trim() === 'true'
                 : useSecure,
             user: bookingsUser,
             pass: bookingsPass,
@@ -78,16 +78,16 @@ const createTransporter = (channel = EMAIL_CHANNELS.NOREPLY) => {
             user: config.user,
             pass: config.pass
         },
-        // Increased timeout settings for cloud environments
-        connectionTimeout: 60000, // 60 seconds (default is 2 seconds)
-        greetingTimeout: 30000, // 30 seconds
-        socketTimeout: 60000, // 60 seconds
-        // Connection pool settings
-        pool: true, // Use connection pooling
-        maxConnections: 5, // Maximum number of connections in pool
-        maxMessages: 100, // Maximum number of messages per connection
-        rateDelta: 1000, // Rate limiting
-        rateLimit: 5, // Maximum 5 messages per rateDelta
+        // Timeout settings (shorter on Vercel serverless to stay well within function limits)
+        connectionTimeout: process.env.VERCEL ? 15000 : 60000,
+        greetingTimeout: process.env.VERCEL ? 10000 : 30000,
+        socketTimeout: process.env.VERCEL ? 15000 : 60000,
+        // Disable connection pooling on Vercel serverless (frozen containers drop idle sockets)
+        pool: !process.env.VERCEL,
+        maxConnections: 5,
+        maxMessages: 100,
+        rateDelta: 1000,
+        rateLimit: 5,
         tls: {
             rejectUnauthorized: false
         },
