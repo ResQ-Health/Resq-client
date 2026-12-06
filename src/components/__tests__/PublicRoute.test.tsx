@@ -3,6 +3,8 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { PublicRoute } from '../PublicRoute'
 import { BrowserRouter } from 'react-router-dom'
 
+const { mockPathname } = vi.hoisted(() => ({ mockPathname: { value: '/test' } }))
+
 // Mock the auth context
 vi.mock('../../contexts/AuthContext', () => ({
     useAuth: vi.fn(),
@@ -13,7 +15,7 @@ vi.mock('react-router-dom', async () => {
     const actual = await vi.importActual('react-router-dom')
     return {
         ...actual,
-        useLocation: () => ({ pathname: '/test' }),
+        useLocation: () => ({ pathname: mockPathname.value }),
         Navigate: ({ to }: { to: string }) => <div data-testid="navigate" data-to={to}>Navigate to {to}</div>,
     }
 })
@@ -33,6 +35,7 @@ describe('PublicRoute', () => {
 
     beforeEach(() => {
         vi.clearAllMocks()
+        mockPathname.value = '/test'
     })
 
     it('should show loading spinner when auth is loading', () => {
@@ -55,6 +58,7 @@ describe('PublicRoute', () => {
         mockUseAuth.mockReturnValue({
             isAuthenticated: true,
             loading: false,
+            user: { phone_verified: true, phone_number: '+2348012345678' },
         })
 
         renderWithRouter(
@@ -71,6 +75,7 @@ describe('PublicRoute', () => {
         mockUseAuth.mockReturnValue({
             isAuthenticated: true,
             loading: false,
+            user: { phone_verified: true, phone_number: '+2348012345678' },
         })
 
         renderWithRouter(
@@ -81,6 +86,40 @@ describe('PublicRoute', () => {
 
         expect(screen.getByTestId('navigate')).toBeInTheDocument()
         expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/dashboard')
+    })
+
+    it('sends authenticated users with unverified phones to phone verification', () => {
+        mockUseAuth.mockReturnValue({
+            isAuthenticated: true,
+            loading: false,
+            user: { phone_verified: false },
+        })
+
+        renderWithRouter(
+            <PublicRoute>
+                <div>Test Content</div>
+            </PublicRoute>
+        )
+
+        expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/verify-phone')
+    })
+
+    it('allows authenticated users with unverified email to complete email OTP verification', () => {
+        mockPathname.value = '/verify'
+        mockUseAuth.mockReturnValue({
+            isAuthenticated: true,
+            loading: false,
+            user: { email_verified: false, phone_verified: false },
+        })
+
+        renderWithRouter(
+            <PublicRoute>
+                <div>Email OTP form</div>
+            </PublicRoute>
+        )
+
+        expect(screen.getByText('Email OTP form')).toBeInTheDocument()
+        expect(screen.queryByTestId('navigate')).not.toBeInTheDocument()
     })
 
     it('should allow unauthenticated users to access the route', () => {

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { createElement, type MouseEvent, type ReactNode } from 'react'
 import { vi } from 'vitest'
 
     // Configure vitest globals
@@ -14,6 +15,12 @@ vi.mock('@tanstack/react-query', () => ({
 
 // Mock react-router-dom
 vi.mock('react-router-dom', () => ({
+    Link: ({ to, children, ...props }: {
+        to: string;
+        children: ReactNode;
+        className?: string;
+        onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+    }) => createElement('a', { href: to, ...props }, children),
     useNavigate: vi.fn(() => vi.fn()),
     useLocation: vi.fn(() => ({ state: null })),
 }))

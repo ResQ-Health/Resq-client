@@ -143,7 +143,7 @@ function VerificationPage() {
       { email },
       {
         onSuccess: () => {
-          toast.success('A code has been sent, check your mail');
+          toast.success('A code has been sent to your registered contact method');
           setCountdown(60);
         },
         onError: (error: any) => {
@@ -161,8 +161,8 @@ function VerificationPage() {
           <div className="flex items-start">
             <AiOutlineCheckCircle className="text-green-500 text-2xl mr-3 mt-1" />
             <div>
-              <p className="font-semibold text-gray-900 mb-1">Email verified!</p>
-              <p className="text-sm text-gray-700">Your email has been successfully verified. Welcome aboard!</p>
+              <p className="font-semibold text-gray-900 mb-1">Account verified!</p>
+              <p className="text-sm text-gray-700">Your account has been successfully verified. Welcome aboard!</p>
             </div>
           </div>
           <button className="text-gray-400 hover:text-gray-600" onClick={() => setNotification(null)}>
@@ -176,7 +176,7 @@ function VerificationPage() {
             <AiOutlineCloseCircle className="text-red-500 text-2xl mr-3 mt-1" />
             <div>
               <p className="font-semibold text-gray-900 mb-1">Verification failed!</p>
-              <p className="text-sm text-gray-700">Couldn't verify your email. Click below to resend the link.</p>
+              <p className="text-sm text-gray-700">Couldn't verify your account. Check your code and try again.</p>
             </div>
           </div>
           <button className="text-gray-400 hover:text-gray-600" onClick={() => setNotification(null)}>
@@ -193,7 +193,7 @@ function VerificationPage() {
         We sent you a code
       </h1>
       <p className="text-sm text-gray-700 text-center mb-1">
-        Please enter the verification code sent to your email address
+        Please enter the verification code sent to your registered contact method
       </p>
       <p className="text-sm font-medium text-gray-900 text-center mb-8">{email}</p>
 
@@ -220,7 +220,7 @@ function VerificationPage() {
       {/* Loading indicator */}
       {verifyMutation.isPending && (
         <div className="text-center mb-6">
-          <p className="text-sm text-gray-600">Verifying your email...</p>
+          <p className="text-sm text-gray-600">Verifying your code...</p>
         </div>
       )}
 
@@ -229,7 +229,7 @@ function VerificationPage() {
 
       {/* Resend link */}
       <p className="text-sm text-gray-700 text-center">
-        Didn't get the mail? Check spam or{' '}
+        Didn't receive the code? Check your email or WhatsApp messages, or{' '}
         {countdown > 0 ? (
           <span className="text-gray-400 font-medium">resend code in {countdown}s</span>
         ) : (

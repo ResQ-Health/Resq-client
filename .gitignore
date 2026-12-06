@@ -17,6 +17,7 @@ dist-ssr
 .env.*
 *.env
 *.env.*
+!server/.env.example
 env-fixed
 *.tmp
 *.pdf

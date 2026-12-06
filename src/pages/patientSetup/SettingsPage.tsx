@@ -18,7 +18,7 @@ import { toast } from 'react-hot-toast';
 
 export default function SettingsPage() {
     const { data: profileData } = usePatientProfile();
-    const { logout } = useAuth();
+    const { logout, user } = useAuth();
     const deleteAccountMutation = useDeleteAccount();
     const navigate = useNavigate();
     
@@ -30,6 +30,9 @@ export default function SettingsPage() {
     const email = profileData?.data?.email || '';
     const fullName = profileData?.data?.full_name || 'Patient';
     const isEmailVerified = profileData?.data?.email_verified || false;
+    const phoneNumber = profileData?.data?.phone_number || user?.phone_number || '';
+    const isPhoneVerified = Boolean(phoneNumber) &&
+        (profileData?.data?.phone_verified ?? user?.phone_verified === true) === true;
     // Check various possible locations for profile picture URL
     const profilePictureUrl = typeof profileData?.data?.profile_picture === 'string' 
         ? profileData.data.profile_picture 
@@ -125,6 +128,23 @@ export default function SettingsPage() {
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <div>
+                        <h2 className="font-semibold text-[#06202E]">Phone number</h2>
+                        <p className="mt-1 text-sm text-gray-500">{phoneNumber || 'No phone number added'}</p>
+                        <p className={`mt-2 text-xs font-medium ${isPhoneVerified ? 'text-green-700' : 'text-amber-700'}`}>
+                            {isPhoneVerified ? 'Verified' : 'Verification required'}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/verify-phone')}
+                        className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-[#06202E] hover:bg-gray-50"
+                    >
+                        {isPhoneVerified ? 'Manage' : 'Verify'}
+                    </button>
                 </div>
 
                 {/* Settings Groups */}

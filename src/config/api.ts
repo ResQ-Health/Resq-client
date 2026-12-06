@@ -1,31 +1,32 @@
 import axios from 'axios';
 
-// API Configuration:
-// When running locally with Vite dev server proxy, API requests use relative paths ('').
-// In production builds, requests point to the backend API server (configured via VITE_API_URL or staging fallback).
+// Development requests use Vite's /api proxy; production builds require VITE_API_URL.
 const getApiBaseUrl = (): string => {
-    // 1. Browser runtime check: if running on localhost or 127.0.0.1, use relative path for local proxy
-    if (typeof window !== 'undefined') {
-        const hostname = window.location.hostname;
-        if (hostname === 'localhost' || hostname === '127.0.0.1') {
-            return '';
-        }
-    }
+    if (import.meta.env.DEV) return '';
 
-    // 2. Explicit environment variable override (ignore if accidentally pointing to the marketing/landing page)
     const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-    if (
-        envUrl &&
-        envUrl !== 'https://resqhealth.africa' &&
-        envUrl !== 'https://www.resqhealth.africa' &&
-        !envUrl.includes('localhost') &&
-        !envUrl.includes('127.0.0.1')
-    ) {
-        return envUrl;
+    if (!envUrl) {
+        throw new Error('VITE_API_URL must be set for production builds.');
     }
 
-    // 3. Fallback for production deployment: point to the active backend API server
-    return 'https://resq-client.vercel.app';
+    let apiUrl: URL;
+    try {
+        apiUrl = new URL(envUrl);
+    } catch {
+        throw new Error('VITE_API_URL must be a valid absolute URL.');
+    }
+
+    if (
+        apiUrl.protocol !== 'https:' ||
+        apiUrl.hostname === 'localhost' ||
+        apiUrl.hostname === '127.0.0.1' ||
+        apiUrl.hostname === 'resqhealth.africa' ||
+        apiUrl.hostname === 'www.resqhealth.africa'
+    ) {
+        throw new Error('VITE_API_URL must point to the production API over HTTPS.');
+    }
+
+    return envUrl;
 };
 
 export const API_BASE_URL = getApiBaseUrl();
@@ -50,20 +51,6 @@ export const apiClient = axios.create({
 // Request interceptor for adding auth token
 apiClient.interceptors.request.use(
     (config) => {
-        // Enforce backend URL if running in production browser and baseURL was left empty or set to landing page
-        if (typeof window !== 'undefined') {
-            const hostname = window.location.hostname;
-            if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-                if (
-                    !config.baseURL ||
-                    config.baseURL === 'https://resqhealth.africa' ||
-                    config.baseURL === 'https://www.resqhealth.africa'
-                ) {
-                    config.baseURL = 'https://resq-client.vercel.app';
-                }
-            }
-        }
-
         const token = localStorage.getItem('authToken');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
@@ -119,6 +106,16 @@ apiClient.interceptors.response.use(
             response: error.response?.data,
         });
 
+        if (
+            error.response?.status === 403 &&
+            error.response?.data?.code === 'PHONE_VERIFICATION_REQUIRED' &&
+            typeof window !== 'undefined' &&
+            window.location.pathname !== '/verify-phone' &&
+            window.location.pathname !== '/verify'
+        ) {
+            window.location.href = '/verify-phone';
+        }
+
         // Only redirect on 401 errors for authenticated requests (not login/register)
         if (error.response?.status === 401) {
             const url = error.config?.url || '';
@@ -148,6 +145,8 @@ export const API_ENDPOINTS = {
             VERIFY_EMAIL: '/api/v1/auth/verify',
             VERIFY_OTP: '/api/v1/auth/verify-otp',
             RESEND_OTP: '/api/v1/auth/resend-otp',
+            REQUEST_PHONE_OTP: '/api/v1/auth/phone-otp/request',
+            VERIFY_PHONE_OTP: '/api/v1/auth/phone-otp/verify',
             FORGOT_PASSWORD: '/api/v1/auth/forgot-password',
             RESET_PASSWORD: '/api/v1/auth/reset-password',
             CHANGE_PASSWORD: '/api/v1/auth/change-password',

@@ -4,6 +4,9 @@ import googleLogo from '/icons/googleicon.png';
 import { IoEye } from "react-icons/io5";
 import { IoIosEyeOff, IoIosCheckmarkCircleOutline, IoIosCheckmarkCircle } from "react-icons/io";
 import { useRegisterProvider } from '../../services/providerService';
+import { DEFAULT_PHONE_COUNTRY, normalizePhoneNumber } from '../../utils/phoneNumber';
+import { PhoneNumberInput } from '../../components/PhoneNumberInput';
+import type { CountryCode } from 'libphonenumber-js';
 
 function OnboardingProviderPage() {
   const navigate = useNavigate();
@@ -13,6 +16,7 @@ function OnboardingProviderPage() {
   const [providerName, setProviderName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>(DEFAULT_PHONE_COUNTRY);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -35,10 +39,6 @@ function OnboardingProviderPage() {
   /**
    * Validate phone format (basic validation)
    */
-  const isValidPhone = (phone: string) => {
-    return /^\d{10,}$/.test(phone.replace(/\D/g, ''));
-  };
-
   /**
    * Create account and navigate to verification
    */
@@ -62,8 +62,8 @@ function OnboardingProviderPage() {
     if (!phone.trim()) {
       newErrors.phone = 'Phone number is required';
       hasError = true;
-    } else if (!isValidPhone(phone)) {
-      newErrors.phone = 'Please enter a valid phone number';
+    } else if (!normalizePhoneNumber(phone, phoneCountry)) {
+      newErrors.phone = 'Enter a valid phone number for the selected country';
       hasError = true;
     }
 
@@ -78,13 +78,15 @@ function OnboardingProviderPage() {
     setErrors(newErrors);
 
     if (hasError || !agreed) return;
+    const normalizedPhone = normalizePhoneNumber(phone, phoneCountry);
+    if (!normalizedPhone) return;
 
     // Use the provider service mutation
     registerMutation.mutate(
       {
         provider_name: providerName,
         work_email: email,
-        work_phone: phone,
+        work_phone: normalizedPhone,
         password: password,
         user_type: 'DiagnosticProvider'
       },
@@ -164,20 +166,15 @@ function OnboardingProviderPage() {
           </div>
         </div>
 
-        <div className="flex flex-col">
-          <label className="text-gray-700 mb-1">Primary phone number</label>
-          <input
-            type="tel"
-            id="phone"
-            value={phone}
-            onChange={e => { setPhone(e.target.value); setErrors({ ...errors, phone: '' }); }}
-            placeholder="09180653262"
-            className={`w-full h-[40px] border bg-none rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#06202E] ${errors.phone ? 'border-red-500' : 'border-gray-300'}`}
-          />
-          <div className="h-5 mt-1">
-            {errors.phone && <span className="text-red-500 text-xs">{errors.phone}</span>}
-          </div>
-        </div>
+        <PhoneNumberInput
+          id="phone"
+          label="Primary phone number"
+          value={phone}
+          country={phoneCountry}
+          onChange={(value) => { setPhone(value); setErrors({ ...errors, phone: '' }); }}
+          onCountryChange={setPhoneCountry}
+          error={errors.phone}
+        />
 
         <div className="flex flex-col relative">
           <label className="text-gray-700 mb-1">Password</label>

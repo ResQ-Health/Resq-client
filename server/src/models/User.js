@@ -40,6 +40,10 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    phone_verified: {
+        type: Boolean,
+        default: false
+    },
     password: {
         type: String,
         required: false, // Made optional to support OAuth users
@@ -189,16 +193,13 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 // Note: id field already has unique: true which automatically creates an index
 // No need to explicitly create another index on id
 
-// Create partial unique index for phone_number - only for patients
-// This ensures phone numbers are unique only for patients, not for providers/clinicians
 userSchema.index(
     { phone_number: 1 },
-    { 
-        unique: true, 
-        sparse: true, // Allows multiple null/empty values
-        partialFilterExpression: { 
-            user_type: 'Patient',
-            phone_number: { $exists: true, $ne: null, $ne: '' }
+    {
+        name: 'phone_number_global_unique',
+        unique: true,
+        partialFilterExpression: {
+            phone_number: { $type: 'string', $gt: '' }
         }
     }
 );

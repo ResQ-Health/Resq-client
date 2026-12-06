@@ -109,7 +109,7 @@ describe('ProfileMenu', () => {
         const myAccountButton = screen.getByText('My Account')
         fireEvent.click(myAccountButton)
 
-        expect(mockNavigate).toHaveBeenCalledWith('/my-account')
+        expect(mockNavigate).toHaveBeenCalledWith('/patient/my-account')
         expect(mockOnClose).toHaveBeenCalled()
     })
 

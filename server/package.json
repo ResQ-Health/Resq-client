@@ -10,7 +10,8 @@
         "generate-slots": "node src/scripts/generateTimeSlots.js",
         "scheduler": "node src/scripts/scheduledJobs.js",
         "test-email": "node src/scripts/testEmail.js",
-        "build": "node -c src/index.js && node -c src/controllers/providerController.js && node -c src/controllers/paymentController.js && node -c src/controllers/reviewController.js && node -c src/controllers/locationController.js && node -c src/models/Provider.js && node -c src/models/Appointment.js && node -c src/models/SupportTicket.js && node -c src/models/ProviderReport.js",
+        "migrate:phone-uniqueness": "node src/scripts/migratePhoneUniqueness.js",
+        "build": "node -c src/index.js && node -c src/controllers/authController.js && node -c src/controllers/providerController.js && node -c src/middleware/auth.js && node -c src/middleware/validation.js && node -c src/services/otpService.js && node -c src/models/User.js && node -c src/models/OTP.js && node -c src/models/PendingRegistration.js && node -c src/utils/phoneNumber.js && node -c src/scripts/migratePhoneUniqueness.js && node -c src/controllers/paymentController.js && node -c src/controllers/reviewController.js && node -c src/controllers/locationController.js && node -c src/models/Provider.js && node -c src/models/Appointment.js && node -c src/models/SupportTicket.js && node -c src/models/ProviderReport.js",
         "test": "npm run build"
     },
     "dependencies": {
@@ -26,6 +27,7 @@
         "firebase-admin": "^11.11.1",
         "helmet": "^7.1.0",
         "jsonwebtoken": "^9.0.2",
+        "libphonenumber-js": "^1.13.18",
         "mongoose": "^8.0.3",
         "morgan": "^1.10.0",
         "multer": "^1.4.5-lts.2",

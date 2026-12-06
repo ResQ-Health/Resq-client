@@ -1,38 +1,84 @@
 // Email configuration and utility functions
 const nodemailer = require('nodemailer');
+const { getFrontendUrl } = require('./frontendUrl');
 
-// Cache transporter to reuse connections (connection pooling)
-let cachedTransporter = null;
+// Cache transporters per channel to reuse connections (connection pooling)
+const cachedTransporters = {};
 
-// Create a transporter object using Gmail SMTP or alternative SMTP
-const createTransporter = () => {
+const EMAIL_CHANNELS = {
+    NOREPLY: 'noreply',
+    BOOKINGS: 'bookings'
+};
+
+/**
+ * Resolve SMTP credentials and sender identity for a given email channel.
+ * - 'noreply': Auth, OTP, password reset, promotional/system emails (noreply@resqhealth.africa)
+ * - 'bookings': Appointment, booking, payment, and receipt emails (bookings@resqhealth.africa)
+ */
+const getChannelConfig = (channel = EMAIL_CHANNELS.NOREPLY) => {
+    const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+    const smtpPort = parseInt(process.env.SMTP_PORT, 10) || 587;
+    const useSecure = smtpPort === 465 || process.env.SMTP_SECURE === 'true';
+
+    const defaultUser = process.env.SMTP_USER || process.env.EMAIL_USER;
+    const defaultPass = process.env.SMTP_PASS || process.env.EMAIL_PASSWORD;
+    const defaultFrom = process.env.EMAIL_FROM || defaultUser;
+
+    if (channel === EMAIL_CHANNELS.BOOKINGS) {
+        const bookingsUser = process.env.BOOKINGS_SMTP_USER || defaultUser;
+        const bookingsPass = process.env.BOOKINGS_SMTP_PASS || defaultPass;
+        const bookingsFrom = process.env.BOOKINGS_EMAIL_FROM || bookingsUser;
+
+        return {
+            channel: EMAIL_CHANNELS.BOOKINGS,
+            host: process.env.BOOKINGS_SMTP_HOST || smtpHost,
+            port: parseInt(process.env.BOOKINGS_SMTP_PORT, 10) || smtpPort,
+            secure: process.env.BOOKINGS_SMTP_SECURE
+                ? process.env.BOOKINGS_SMTP_SECURE === 'true'
+                : useSecure,
+            user: bookingsUser,
+            pass: bookingsPass,
+            fromEmail: bookingsFrom,
+            fromName: 'ResQ Bookings'
+        };
+    }
+
+    return {
+        channel: EMAIL_CHANNELS.NOREPLY,
+        host: smtpHost,
+        port: smtpPort,
+        secure: useSecure,
+        user: defaultUser,
+        pass: defaultPass,
+        fromEmail: defaultFrom,
+        fromName: 'ResQ Healthcare'
+    };
+};
+
+// Create a transporter object for the requested channel using Zoho/SMTP or Gmail fallback
+const createTransporter = (channel = EMAIL_CHANNELS.NOREPLY) => {
+    const config = getChannelConfig(channel);
+
     // Return cached transporter if available and still valid
-    if (cachedTransporter) {
-        return cachedTransporter;
+    if (cachedTransporters[config.channel]) {
+        return cachedTransporters[config.channel];
     }
 
     // Check if required environment variables are set
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
-        console.error('EMAIL_USER or EMAIL_PASSWORD environment variables are not set');
+    if (!config.user || !config.pass) {
+        console.error(`[Email:${config.channel}] SMTP credentials are not set`);
         console.error('Email functionality will not work properly');
     }
 
-    // Support alternative SMTP providers (ElasticEmail, etc.) via environment variables
-    const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-    const smtpPort = parseInt(process.env.SMTP_PORT) || 587;
-    const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER || 'enaikeleomoh@gmail.com';
-    const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASSWORD;
-    const useSecure = smtpPort === 465 || process.env.SMTP_SECURE === 'true';
-
     const transporterConfig = {
-        host: smtpHost,
-        port: smtpPort,
-        secure: useSecure, // true for 465, false for other ports
+        host: config.host,
+        port: config.port,
+        secure: config.secure, // true for 465, false for other ports
         auth: {
-            user: smtpUser,
-            pass: smtpPass
+            user: config.user,
+            pass: config.pass
         },
-        // Increased timeout settings for cloud environments like Render
+        // Increased timeout settings for cloud environments
         connectionTimeout: 60000, // 60 seconds (default is 2 seconds)
         greetingTimeout: 30000, // 30 seconds
         socketTimeout: 60000, // 60 seconds
@@ -53,20 +99,21 @@ const createTransporter = () => {
     };
 
     // If using Gmail service, use service instead of host
-    if (smtpHost === 'smtp.gmail.com' && !process.env.SMTP_HOST) {
+    if (config.host === 'smtp.gmail.com' && !process.env.SMTP_HOST) {
         transporterConfig.service = 'gmail';
         delete transporterConfig.host;
     }
 
-    cachedTransporter = nodemailer.createTransport(transporterConfig);
+    const transporter = nodemailer.createTransport(transporterConfig);
+    cachedTransporters[config.channel] = transporter;
 
     // Handle transporter errors and reset cache
-    cachedTransporter.on('error', (error) => {
-        console.error('Transporter error:', error);
-        cachedTransporter = null; // Reset cache on error
+    transporter.on('error', (error) => {
+        console.error(`[Email:${config.channel}] Transporter error:`, error);
+        delete cachedTransporters[config.channel]; // Reset cache on error
     });
 
-    return cachedTransporter;
+    return transporter;
 };
 
 /**
@@ -74,37 +121,44 @@ const createTransporter = () => {
  * @param {string} to - Recipient email
  * @param {string} subject - Email subject
  * @param {string} html - Email HTML content
- * @param {number} retries - Number of retry attempts (default: 3)
+ * @param {number|Object} retriesOrOptions - Retry count (default: 3) or options object { channel, retries }
+ * @param {Object} maybeOptions - Optional { channel } when 4th arg is retry count
  * @returns {Promise} - Nodemailer send result
  */
-const sendEmail = async (to, subject, html, retries = 3) => {
-    const maxRetries = retries;
+const sendEmail = async (to, subject, html, retriesOrOptions = 3, maybeOptions = {}) => {
+    const options = typeof retriesOrOptions === 'object' && retriesOrOptions !== null
+        ? retriesOrOptions
+        : maybeOptions;
+    const maxRetries = typeof retriesOrOptions === 'number'
+        ? retriesOrOptions
+        : (options.retries || 3);
+    const channel = options.channel || EMAIL_CHANNELS.NOREPLY;
+    const config = getChannelConfig(channel);
     let lastError = null;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const transporter = createTransporter();
-
             // Reset cached transporter if previous attempt failed
             if (attempt > 1) {
-                cachedTransporter = null;
+                delete cachedTransporters[config.channel];
                 await new Promise(resolve => setTimeout(resolve, 2000 * attempt)); // Exponential backoff
             }
 
-            const emailFrom = process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'enaikeleomoh@gmail.com';
+            const transporter = createTransporter(config.channel);
+
             const mailOptions = {
-                from: `"ResQ Healthcare" <${emailFrom}>`,
+                from: `"${config.fromName}" <${config.fromEmail}>`,
                 to,
                 subject,
                 html
             };
 
             const info = await transporter.sendMail(mailOptions);
-            console.log('Email sent: %s', info.messageId);
+            console.log(`[Email:${config.channel}] Sent: %s`, info.messageId);
             return info;
         } catch (error) {
             lastError = error;
-            console.error(`Error sending email (attempt ${attempt}/${maxRetries}):`, error.message);
+            console.error(`[Email:${config.channel}] Error sending email (attempt ${attempt}/${maxRetries}):`, error.message);
 
             // Log specific error details for debugging
             if (error.code) {
@@ -136,36 +190,38 @@ const sendEmail = async (to, subject, html, retries = 3) => {
  * @param {string} to - Recipient email
  * @param {string} subject - Email subject
  * @param {string} text - Email plain text content
+ * @param {Object} options - Optional { channel }
  * @returns {Promise} - Nodemailer send result
  */
-const sendPlainTextEmail = async (to, subject, text) => {
-    const maxRetries = 3;
+const sendPlainTextEmail = async (to, subject, text, options = {}) => {
+    const maxRetries = options.retries || 3;
+    const channel = options.channel || EMAIL_CHANNELS.NOREPLY;
+    const config = getChannelConfig(channel);
     let lastError = null;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const transporter = createTransporter();
-
             // Reset cached transporter if previous attempt failed
             if (attempt > 1) {
-                cachedTransporter = null;
+                delete cachedTransporters[config.channel];
                 await new Promise(resolve => setTimeout(resolve, 2000 * attempt)); // Exponential backoff
             }
 
-            const emailFrom = process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'enaikeleomoh@gmail.com';
+            const transporter = createTransporter(config.channel);
+
             const mailOptions = {
-                from: `"ResQ Healthcare" <${emailFrom}>`,
+                from: `"${config.fromName}" <${config.fromEmail}>`,
                 to,
                 subject,
                 text
             };
 
             const info = await transporter.sendMail(mailOptions);
-            console.log('Email sent: %s', info.messageId);
+            console.log(`[Email:${config.channel}] Sent: %s`, info.messageId);
             return info;
         } catch (error) {
             lastError = error;
-            console.error(`Error sending email (attempt ${attempt}/${maxRetries}):`, error.message);
+            console.error(`[Email:${config.channel}] Error sending email (attempt ${attempt}/${maxRetries}):`, error.message);
 
             // Log specific error details for debugging
             if (error.code) {
@@ -214,7 +270,7 @@ const sendOTPEmail = async (to, otp, providerName) => {
         </div>
     `;
 
-    return await sendEmail(to, subject, html);
+    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
 };
 
 /**
@@ -227,21 +283,25 @@ const generateOTP = () => {
 
 // Test the email configuration on startup (with timeout)
 const testEmailConfiguration = async () => {
-    try {
-        const transporter = createTransporter();
-        // Use Promise.race to add a timeout to the verification
-        const verifyPromise = transporter.verify();
-        const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Verification timeout')), 5000) // Reduced to 5 seconds
-        );
+    const channelsToVerify = [EMAIL_CHANNELS.NOREPLY];
+    if (process.env.BOOKINGS_SMTP_USER && process.env.BOOKINGS_SMTP_PASS) {
+        channelsToVerify.push(EMAIL_CHANNELS.BOOKINGS);
+    }
 
-        await Promise.race([verifyPromise, timeoutPromise]);
-        console.log('Email server connection established successfully');
-    } catch (error) {
-        // Silently fail - don't log timeout errors as they're expected in cloud environments
-        // Email will be tested on first actual send attempt
-        if (error.message !== 'Verification timeout') {
-            console.error('Email server connection failed:', error.message);
+    for (const channel of channelsToVerify) {
+        try {
+            const transporter = createTransporter(channel);
+            const verifyPromise = transporter.verify();
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('Verification timeout')), 5000)
+            );
+
+            await Promise.race([verifyPromise, timeoutPromise]);
+            console.log(`[Email:${channel}] Email server connection established successfully`);
+        } catch (error) {
+            if (error.message !== 'Verification timeout') {
+                console.error(`[Email:${channel}] Email server connection failed:`, error.message);
+            }
         }
     }
 };
@@ -271,12 +331,7 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
         resetLink = resetUrl;
     } else {
         const isProduction = process.env.NODE_ENV === 'production';
-        const prodDomain = (
-            process.env.PRODUCTION_FRONTEND_URL ||
-            process.env.PATIENT_PORTAL_URL ||
-            process.env.STAGING_URL ||
-            'https://resqhealth.africa'
-        ).replace(/\/+$/, '');
+        const prodDomain = getFrontendUrl();
 
         let frontendUrl;
 
@@ -301,14 +356,7 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
                     // ignore parse error
                 }
             }
-            // 2. If DEV_FRONTEND_URL is explicitly configured for local testing
-            if (!frontendUrl && process.env.DEV_FRONTEND_URL) {
-                frontendUrl = process.env.DEV_FRONTEND_URL;
-            }
-            // 3. Fallback to FRONTEND_URL or production domain
-            if (!frontendUrl && process.env.FRONTEND_URL) {
-                frontendUrl = process.env.FRONTEND_URL;
-            }
+            if (!frontendUrl) frontendUrl = getFrontendUrl();
             if (!frontendUrl) {
                 frontendUrl = prodDomain;
             }
@@ -342,7 +390,7 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
         </div>
     `;
 
-    return await sendEmail(to, subject, html);
+    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
 };
 
 /**
@@ -351,25 +399,27 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
  * @param {string} subject - Email subject
  * @param {string} html - Email HTML content
  * @param {Object} attachment - Attachment object with filename and content (Buffer)
+ * @param {Object} options - Optional { channel }
  * @returns {Promise} - Nodemailer send result
  */
-const sendEmailWithAttachment = async (to, subject, html, attachment) => {
-    const maxRetries = 3;
+const sendEmailWithAttachment = async (to, subject, html, attachment, options = {}) => {
+    const maxRetries = options.retries || 3;
+    const channel = options.channel || EMAIL_CHANNELS.NOREPLY;
+    const config = getChannelConfig(channel);
     let lastError = null;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            const transporter = createTransporter();
-
             // Reset cached transporter if previous attempt failed
             if (attempt > 1) {
-                cachedTransporter = null;
+                delete cachedTransporters[config.channel];
                 await new Promise(resolve => setTimeout(resolve, 2000 * attempt)); // Exponential backoff
             }
 
-            const emailFrom = process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'enaikeleomoh@gmail.com';
+            const transporter = createTransporter(config.channel);
+
             const mailOptions = {
-                from: `"ResQ Healthcare" <${emailFrom}>`,
+                from: `"${config.fromName}" <${config.fromEmail}>`,
                 to,
                 subject,
                 html,
@@ -382,11 +432,11 @@ const sendEmailWithAttachment = async (to, subject, html, attachment) => {
             };
 
             const info = await transporter.sendMail(mailOptions);
-            console.log('Email with attachment sent: %s', info.messageId);
+            console.log(`[Email:${config.channel}] Email with attachment sent: %s`, info.messageId);
             return info;
         } catch (error) {
             lastError = error;
-            console.error(`Error sending email with attachment (attempt ${attempt}/${maxRetries}):`, error.message);
+            console.error(`[Email:${config.channel}] Error sending email with attachment (attempt ${attempt}/${maxRetries}):`, error.message);
 
             // Don't retry on certain errors
             if (error.code === 'EAUTH' || error.code === 'EENVELOPE' || error.responseCode === 550) {
@@ -442,7 +492,7 @@ const sendExclusiveOffersEmail = async (to, userName = 'Valued Customer', offerB
             </div>
             
             <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">View Offers & Book Now</a>
+                <a href="${getFrontendUrl()}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">View Offers & Book Now</a>
             </div>
             
             <p style="color: #666; font-size: 12px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
@@ -459,10 +509,11 @@ const sendExclusiveOffersEmail = async (to, userName = 'Valued Customer', offerB
         </div>
     `;
 
-    return await sendEmail(to, subject, html);
+    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
 };
 
 module.exports = {
+    EMAIL_CHANNELS,
     sendEmail,
     sendPlainTextEmail,
     sendOTPEmail,

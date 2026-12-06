@@ -8,6 +8,13 @@ vi.mock('../../config/api', () => ({
         get: vi.fn(),
         put: vi.fn(),
     },
+    API_ENDPOINTS: {
+        COMMON: {
+            AUTH: {
+                ME: '/api/v1/auth/me',
+            },
+        },
+    },
 }));
 
 // Mock react-hot-toast

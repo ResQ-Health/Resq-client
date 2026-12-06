@@ -646,7 +646,9 @@ export interface InitializePaymentResponse {
 }
 
 export const initializePayment = async (payload: InitializePaymentRequest): Promise<InitializePaymentResponse> => {
-    const publicUrl = import.meta.env.VITE_APP_URL || window.location.origin;
+    const publicUrl = import.meta.env.DEV
+        ? window.location.origin
+        : import.meta.env.VITE_APP_URL || window.location.origin;
     const base = String(publicUrl).replace(/\/$/, '');
     const callback_url = payload.callback_url || `${base}/patient/booking/success?appointmentId=${payload.appointmentId}`;
     const res = await apiClient.post(API_ENDPOINTS.PATIENT.PAYMENTS.INITIALIZE, {

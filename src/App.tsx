@@ -1,58 +1,52 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import CalendarPage from './pages/CalendarPage'
-import OnboardingPage from './pages/onboarding patients/OnboardingPage'
-import LoginPatientPage from './pages/onboarding patients/LoginPatientPage'
-import VerificationPage from './pages/onboarding patients/VerificationPage'
-import ForgotPasswordPage from './pages/onboarding patients/ForgotPasswordPage'
-import ResetPasswordPage from './pages/onboarding patients/ResetPasswordPage'
-import Myaccount from './pages/patientSetup/Myaccount'
 import Layout from './components/Layout'
 import PatientLayout from './components/PatientLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PublicRoute } from './components/PublicRoute'
 import { OnboardingRoute } from './components/OnboardingRoute'
-// Onboarding provider imports
-import OnboardingProviderPage from './pages/onboarding provider/OnboardingProviderPage'
-import SignInProvider from './pages/onboarding provider/sign-in-provider'
-import VerificationProviderPage from './pages/onboarding provider/VerificationProviderPage'
-import WelcomeProviderPage from './pages/onboarding provider/WelcomeProviderPage'
-// New separated page imports
-import AccountDetailsPage from './pages/patientSetup/AccountDetailsPage'
-import BookingHistoryPage from './pages/patientSetup/BookingHistoryPage'
-import FavouritesPage from './pages/patientSetup/FavouritesPage'
-import SettingsPage from './pages/patientSetup/SettingsPage'
-import LoginProviderPage from './pages/onboarding provider/LoginProviderPage'
-import SearchPage from './pages/Patient/SearchPage'
-import ProviderPage from './pages/Patient/ProviderPage'
-import BookingPage from './pages/Patient/BookingPage'
-import BookingSuccessPage from './pages/Patient/BookingSuccessPage'
-import BookingRequestSuccessPage from './pages/Patient/BookingRequestSuccessPage'
-import PaymentCallback from './components/PaymentCallback'
-import TermsAndPolicyPage from './pages/TermsAndPolicyPage'
-import SupportPage from './pages/SupportPage'
 import ProviderLayout from './components/ProviderLayout'
-import DashboardPage from './pages/provider/DashboardPage'
-
-import ProviderCalendarPage from './pages/provider/ProviderCalendarPage'
-import ServiceDeliveryPage from './pages/provider/ServiceDeliveryPage'
-import ProviderPatientsPage from './pages/provider/ProviderPatientsPage'
-import ProviderServicesPage from './pages/provider/ProviderServicesPage'
-import ProviderPaymentsPage from './pages/provider/ProviderPaymentsPage'
-import ProviderPlaceholderPage from './pages/provider/ProviderPlaceholderPage'
-import ProviderSettingsPage from './pages/provider/ProviderSettingsPage'
-import ProviderReportsPage from './pages/provider/ProviderReportsPage'
-import ProviderReviewsPage from './pages/provider/ProviderReviewsPage'
-import ProviderSupportPage from './pages/provider/ProviderSupportPage'
-
-import PendingAppointmentsPage from './pages/provider/PendingAppointmentsPage'
 import { ProviderSearchProvider } from './contexts/ProviderSearchContext'
+import { LoadingSpinner } from './components/LoadingSpinner'
 
-import LoginPage from './pages/LoginPage'
+const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+const OnboardingPage = lazy(() => import('./pages/onboarding patients/OnboardingPage'))
+const VerificationPage = lazy(() => import('./pages/onboarding patients/VerificationPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/onboarding patients/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('./pages/onboarding patients/ResetPasswordPage'))
+const Myaccount = lazy(() => import('./pages/patientSetup/Myaccount'))
+const OnboardingProviderPage = lazy(() => import('./pages/onboarding provider/OnboardingProviderPage'))
+const VerificationProviderPage = lazy(() => import('./pages/onboarding provider/VerificationProviderPage'))
+const WelcomeProviderPage = lazy(() => import('./pages/onboarding provider/WelcomeProviderPage'))
+const AccountDetailsPage = lazy(() => import('./pages/patientSetup/AccountDetailsPage'))
+const BookingHistoryPage = lazy(() => import('./pages/patientSetup/BookingHistoryPage'))
+const FavouritesPage = lazy(() => import('./pages/patientSetup/FavouritesPage'))
+const SettingsPage = lazy(() => import('./pages/patientSetup/SettingsPage'))
+const SearchPage = lazy(() => import('./pages/Patient/SearchPage'))
+const ProviderPage = lazy(() => import('./pages/Patient/ProviderPage'))
+const BookingPage = lazy(() => import('./pages/Patient/BookingPage'))
+const BookingSuccessPage = lazy(() => import('./pages/Patient/BookingSuccessPage'))
+const BookingRequestSuccessPage = lazy(() => import('./pages/Patient/BookingRequestSuccessPage'))
+const PaymentCallback = lazy(() => import('./components/PaymentCallback'))
+const TermsAndPolicyPage = lazy(() => import('./pages/TermsAndPolicyPage'))
+const SupportPage = lazy(() => import('./pages/SupportPage'))
+const DashboardPage = lazy(() => import('./pages/provider/DashboardPage'))
+const ProviderCalendarPage = lazy(() => import('./pages/provider/ProviderCalendarPage'))
+const ServiceDeliveryPage = lazy(() => import('./pages/provider/ServiceDeliveryPage'))
+const ProviderPatientsPage = lazy(() => import('./pages/provider/ProviderPatientsPage'))
+const ProviderServicesPage = lazy(() => import('./pages/provider/ProviderServicesPage'))
+const ProviderPaymentsPage = lazy(() => import('./pages/provider/ProviderPaymentsPage'))
+const ProviderSettingsPage = lazy(() => import('./pages/provider/ProviderSettingsPage'))
+const ProviderReportsPage = lazy(() => import('./pages/provider/ProviderReportsPage'))
+const ProviderReviewsPage = lazy(() => import('./pages/provider/ProviderReviewsPage'))
+const ProviderSupportPage = lazy(() => import('./pages/provider/ProviderSupportPage'))
+const PendingAppointmentsPage = lazy(() => import('./pages/provider/PendingAppointmentsPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const PhoneVerificationPage = lazy(() => import('./pages/PhoneVerificationPage'))
 
 function App() {
-
   return (
-    <Routes>
+    <Suspense fallback={<LoadingSpinner />}><Routes>
       {/* Provider Dashboard Routes - Independent Layout */}
       <Route element={
         <ProtectedRoute allowedRoles={['DiagnosticProvider', 'Clinician', 'Provider']}>
@@ -92,6 +86,11 @@ function App() {
           <PublicRoute>
             <LoginPage />
           </PublicRoute>
+        } />
+        <Route path="/verify-phone" element={
+          <ProtectedRoute>
+            <PhoneVerificationPage />
+          </ProtectedRoute>
         } />
         <Route path="/signin" element={<Navigate to="/login" replace />} />
         <Route path="/sign-in-patient" element={<Navigate to="/login" replace />} />
@@ -208,7 +207,7 @@ function App() {
         } />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-    </Routes>
+    </Routes></Suspense>
   )
 }
 

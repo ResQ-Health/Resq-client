@@ -56,6 +56,11 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
+    if (userData.phone_verified !== true || !userData.phone_number) {
+      navigate('/verify-phone', { replace: true });
+      return;
+    }
+
     // Role-based redirect to provider or patient sections
     if (isProvider) {
       if (isOnboardingComplete) {

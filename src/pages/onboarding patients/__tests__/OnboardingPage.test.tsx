@@ -13,6 +13,12 @@ const mockToast = toast as any
 // Mock the auth service
 vi.mock('../../../services/authService', () => ({
     useRegister: () => mockUseMutation(),
+    useOAuthLogin: () => mockUseMutation(),
+    useResendOTP: () => mockUseMutation(),
+}))
+
+vi.mock('../../../contexts/AuthContext', () => ({
+    useAuth: () => ({ isAuthenticated: false }),
 }))
 
 describe('OnboardingPage', () => {
@@ -36,13 +42,13 @@ describe('OnboardingPage', () => {
         expect(screen.getByLabelText('Email address')).toBeInTheDocument()
         expect(screen.getByLabelText('Password')).toBeInTheDocument()
         expect(screen.getByLabelText('Phone number')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Create Account/i })).toBeInTheDocument()
     })
 
     it('validates full name field', async () => {
         render(<OnboardingPage />)
 
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Try to submit with empty form
         fireEvent.click(submitButton)
@@ -55,7 +61,7 @@ describe('OnboardingPage', () => {
         render(<OnboardingPage />)
 
         const nameInput = screen.getByLabelText('Full name')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill name but leave email empty
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
@@ -70,7 +76,7 @@ describe('OnboardingPage', () => {
 
         const nameInput = screen.getByLabelText('Full name')
         const emailInput = screen.getByLabelText('Email address')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill name and email but leave password empty
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
@@ -87,7 +93,7 @@ describe('OnboardingPage', () => {
         const nameInput = screen.getByLabelText('Full name')
         const emailInput = screen.getByLabelText('Email address')
         const passwordInput = screen.getByLabelText('Password')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill other fields but leave phone empty
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
@@ -99,6 +105,19 @@ describe('OnboardingPage', () => {
         expect(mockMutate).not.toHaveBeenCalled()
     })
 
+    it('requires an international phone number before submitting', () => {
+        render(<OnboardingPage />)
+
+        fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'John Doe' } })
+        fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'john@example.com' } })
+        fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+        fireEvent.click(screen.getByText(/Yes, I understand and agree/))
+        fireEvent.click(screen.getByRole('button', { name: /Create Account/i }))
+
+        expect(screen.getByText('Phone number is required')).toBeInTheDocument()
+        expect(mockMutate).not.toHaveBeenCalled()
+    })
+
     it('submits form with valid data and agreement checked', async () => {
         render(<OnboardingPage />)
 
@@ -106,19 +125,38 @@ describe('OnboardingPage', () => {
         const emailInput = screen.getByLabelText('Email address')
         const passwordInput = screen.getByLabelText('Password')
         const phoneInput = screen.getByLabelText('Phone number')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill all fields
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
         fireEvent.change(emailInput, { target: { value: 'john@example.com' } })
         fireEvent.change(passwordInput, { target: { value: 'password123' } })
-        fireEvent.change(phoneInput, { target: { value: '1234567890' } })
+        fireEvent.change(phoneInput, { target: { value: '+2348012345678' } })
 
-        // Submit the form (the agreement checkbox is handled by the component logic)
+        fireEvent.click(screen.getByText(/Yes, I understand and agree/))
         fireEvent.click(submitButton)
 
-        // The form should not submit without agreement checkbox
-        expect(mockMutate).not.toHaveBeenCalled()
+        expect(mockMutate).toHaveBeenCalledWith(
+            expect.objectContaining({ phone_number: '+2348012345678' }),
+            expect.any(Object)
+        )
+    })
+
+    it('normalizes a local phone number using the selected country', () => {
+        render(<OnboardingPage />)
+
+        fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'John Doe' } })
+        fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'john@example.com' } })
+        fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+        fireEvent.change(screen.getByRole('combobox', { name: 'Phone number country' }), { target: { value: 'US' } })
+        fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '(415) 555-2671' } })
+        fireEvent.click(screen.getByText(/Yes, I understand and agree/))
+        fireEvent.click(screen.getByRole('button', { name: /Create Account/i }))
+
+        expect(mockMutate).toHaveBeenCalledWith(
+            expect.objectContaining({ phone_number: '+14155552671' }),
+            expect.any(Object)
+        )
     })
 
     it('handles successful registration', async () => {
@@ -147,19 +185,18 @@ describe('OnboardingPage', () => {
         const emailInput = screen.getByLabelText('Email address')
         const passwordInput = screen.getByLabelText('Password')
         const phoneInput = screen.getByLabelText('Phone number')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill all fields
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
         fireEvent.change(emailInput, { target: { value: 'john@example.com' } })
         fireEvent.change(passwordInput, { target: { value: 'password123' } })
-        fireEvent.change(phoneInput, { target: { value: '1234567890' } })
+        fireEvent.change(phoneInput, { target: { value: '+2348012345678' } })
 
-        // Submit without agreement checkbox (should not work)
+        fireEvent.click(screen.getByText(/Yes, I understand and agree/))
         fireEvent.click(submitButton)
 
-        // Should not navigate without agreement
-        expect(mockNavigate).not.toHaveBeenCalled()
+        expect(mockNavigate).toHaveBeenCalledWith('/verify', { state: { email: 'john@example.com' } })
     })
 
     it('handles registration error', async () => {
@@ -183,13 +220,13 @@ describe('OnboardingPage', () => {
         const emailInput = screen.getByLabelText('Email address')
         const passwordInput = screen.getByLabelText('Password')
         const phoneInput = screen.getByLabelText('Phone number')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill all fields
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })
         fireEvent.change(emailInput, { target: { value: 'existing@example.com' } })
         fireEvent.change(passwordInput, { target: { value: 'password123' } })
-        fireEvent.change(phoneInput, { target: { value: '1234567890' } })
+        fireEvent.change(phoneInput, { target: { value: '+2348012345678' } })
 
         // Submit without agreement checkbox
         fireEvent.click(submitButton)
@@ -232,7 +269,7 @@ describe('OnboardingPage', () => {
         render(<OnboardingPage />)
 
         const nameInput = screen.getByLabelText('Full name')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // The form won't show validation errors without agreement checkbox
         // This test is not applicable to the current implementation
@@ -246,7 +283,7 @@ describe('OnboardingPage', () => {
         const emailInput = screen.getByLabelText('Email address')
         const passwordInput = screen.getByLabelText('Password')
         const phoneInput = screen.getByLabelText('Phone number')
-        const submitButton = screen.getByRole('button', { name: 'Create account' })
+        const submitButton = screen.getByRole('button', { name: /Create Account/i })
 
         // Fill all fields
         fireEvent.change(nameInput, { target: { value: 'John Doe' } })

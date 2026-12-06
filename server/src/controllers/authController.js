@@ -24,7 +24,11 @@ try {
 
 const admin = require('firebase-admin');
 const PasswordResetToken = require('../models/PasswordResetToken');
-const { sendPasswordResetEmail } = require('../config/email');
+const { sendPasswordResetEmail, sendOTPEmail, generateOTP } = require('../config/email');
+const { getFrontendUrl } = require('../config/frontendUrl');
+const { sendWhatsAppOTP } = require('../config/reawap');
+const OTP = require('../models/OTP');
+const { normalizePhoneNumber, phoneNumberInUse } = require('../utils/phoneNumber');
 
 // Patient onboarding completion helper
 const computePatientOnboardingStatus = (user) => {
@@ -395,21 +399,30 @@ const registerUser = async (req, res) => {
             });
         }
 
-        // Normalize phone_number - set to empty string if not provided or empty
-        const normalizedPhoneNumber = phone_number && phone_number.trim() ? phone_number.trim() : '';
+        const normalizedPhoneNumber = phone_number ? normalizePhoneNumber(phone_number) : '';
 
-        // Check if user already exists - first by email, then by phone (for patients)
+        if (phone_number && !normalizedPhoneNumber) {
+            return res.status(400).json({
+                success: false,
+                message: 'Enter a valid phone number in international format, including its country calling code.'
+            });
+        }
+
+        if (!normalizedPhoneNumber) {
+            return res.status(400).json({
+                success: false,
+                message: 'A valid phone number in international format is required for registration.'
+            });
+        }
+
+        // Check if user already exists by email or phone across every account type.
         let userExists = null;
         if (normalizedEmail) {
             userExists = await User.findOne({ email: normalizedEmail });
         }
 
-        // If not found by email and phone is provided, check by phone (for patients only)
-        if (!userExists && normalizedPhoneNumber && user_type === 'Patient') {
-            userExists = await User.findOne({
-                phone_number: normalizedPhoneNumber,
-                user_type: 'Patient'
-            });
+        if (!userExists && normalizedPhoneNumber) {
+            userExists = await User.findOne({ phone_number: normalizedPhoneNumber });
         }
 
         if (userExists) {
@@ -437,8 +450,25 @@ const registerUser = async (req, res) => {
                         userExists.full_name = full_name;
                     }
                 }
-                if (normalizedPhoneNumber && !userExists.phone_number) {
+                const existingNormalizedPhone = normalizePhoneNumber(userExists.phone_number);
+                if (normalizedPhoneNumber && existingNormalizedPhone !== normalizedPhoneNumber) {
+                    if (userExists.phone_verified) {
+                        return res.status(409).json({
+                            success: false,
+                            message: 'Use phone verification to change the phone number on this account.'
+                        });
+                    }
+                    if (await phoneNumberInUse(normalizedPhoneNumber, { excludeUserId: userExists.id })) {
+                        return res.status(409).json({
+                            success: false,
+                            message: 'Phone number is already registered to another account.'
+                        });
+                    }
+                    userExists.phone_verified = false;
+                }
+                if (normalizedPhoneNumber) {
                     userExists.phone_number = normalizedPhoneNumber;
+                    userExists.contact_details.phone_number = normalizedPhoneNumber;
                 }
                 if (metadata) {
                     userExists.metadata = { ...userExists.metadata, ...metadata };
@@ -450,14 +480,11 @@ const registerUser = async (req, res) => {
                 const emailToUse = userExists.email || normalizedEmail;
                 otpService.generateAndSendOTP(userExists.id, emailToUse, userExists.full_name)
                     .then(() => {
-                        console.log(`[Registration] OTP email sent successfully to ${emailToUse}`);
+                        console.log(`[Registration] OTP delivered successfully for ${emailToUse}`);
                     })
-                    .catch((emailError) => {
-                        console.error(`[Registration] Error sending OTP email to ${emailToUse}:`, emailError.message || emailError);
+                    .catch((deliveryError) => {
+                        console.error(`[Registration] Error delivering OTP for ${emailToUse}:`, deliveryError.message || deliveryError);
                     });
-
-                // Generate token
-                const token = generateToken(userExists.id);
 
                 // Clear cache
                 try {
@@ -479,10 +506,10 @@ const registerUser = async (req, res) => {
                         user_type: userExists.user_type,
                         is_admin: userExists.is_admin,
                         email_verified: userExists.email_verified,
-                        created_at: userExists.created_at,
-                        token
+                        phone_verified: userExists.phone_verified,
+                        created_at: userExists.created_at
                     },
-                    message: 'Registration completed successfully. Your account has been linked to your previous bookings/appointments. Please verify your email with the OTP sent to your email address.'
+                    message: 'Registration completed successfully. Your account has been linked to your previous bookings/appointments. Please verify your account with the OTP sent to your configured contact method.'
                 });
             }
 
@@ -509,28 +536,11 @@ const registerUser = async (req, res) => {
             console.log(`[Registration] Deleted old pending registration for: ${normalizedEmail}`);
         }
 
-        // For patients, check if phone number is already in use (only if phone number is provided and not already found above)
-        // This is a double-check in case the phone lookup above didn't catch it
-        if (user_type === 'Patient' && normalizedPhoneNumber) {
-            const phoneExists = await User.findOne({
-                phone_number: normalizedPhoneNumber,
-                user_type: 'Patient',
-                email: { $ne: normalizedEmail } // Different email
+        if (normalizedPhoneNumber && await phoneNumberInUse(normalizedPhoneNumber)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Phone number is already registered. Please use a different phone number or sign in with your existing account.'
             });
-
-            if (phoneExists) {
-                // Check if it's a guest user that can be linked
-                const isGuestUser = phoneExists.password &&
-                    !phoneExists.email_verified &&
-                    !phoneExists.oauth_provider;
-
-                if (!isGuestUser) {
-                    return res.status(400).json({
-                        success: false,
-                        message: 'Phone number is already registered. Please use a different phone number or sign in with your existing account.'
-                    });
-                }
-            }
         }
 
         // Create pending registration instead of creating user directly
@@ -548,10 +558,10 @@ const registerUser = async (req, res) => {
         // This prevents email timeouts from affecting the registration response
         otpService.generateAndSendOTPForPending(pendingRegistration.id, normalizedEmail, full_name)
             .then(() => {
-                console.log(`[Registration] OTP email sent successfully to ${normalizedEmail}`);
+                console.log(`[Registration] OTP delivered successfully for ${normalizedEmail}`);
             })
-            .catch((emailError) => {
-                console.error(`[Registration] Error sending OTP email to ${normalizedEmail}:`, emailError.message || emailError);
+            .catch((deliveryError) => {
+                console.error(`[Registration] Error delivering OTP for ${normalizedEmail}:`, deliveryError.message || deliveryError);
                 // Don't throw - user can request another OTP later via resend-otp endpoint
             });
 
@@ -560,12 +570,18 @@ const registerUser = async (req, res) => {
             success: true,
             data: {
                 email: pendingRegistration.email,
-                message: 'Registration initiated. Please verify your email with the OTP sent to your email address to complete registration.'
+                message: 'Registration initiated. Please verify your account with the OTP sent to your configured contact method to complete registration.'
             },
-            message: 'Registration initiated. Please verify your email with the OTP sent to your email address to complete registration.'
+            message: 'Registration initiated. Please verify your account with the OTP sent to your configured contact method to complete registration.'
         });
     } catch (error) {
         console.error(error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: 'An account with this email or phone number already exists.'
+            });
+        }
         res.status(500).json({
             success: false,
             message: 'Something went wrong.'
@@ -601,6 +617,7 @@ const verifyOTP = async (req, res) => {
             user_type: result.user.user_type,
             is_admin: result.user.is_admin,
             email_verified: result.user.email_verified,
+            phone_verified: result.user.phone_verified,
             created_at: result.user.created_at,
             token
         };
@@ -624,11 +641,218 @@ const verifyOTP = async (req, res) => {
         });
     } catch (error) {
         console.error('[Verify OTP] Error:', error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already registered to another account.'
+            });
+        }
         res.status(500).json({
             success: false,
             message: 'Something went wrong.',
             error: process.env.NODE_ENV === 'development' ? error.message : undefined
         });
+    }
+};
+
+const requestPhoneVerification = async (req, res) => {
+    try {
+        const phoneNumber = normalizePhoneNumber(req.body.phone_number);
+        if (!phoneNumber) {
+            return res.status(400).json({
+                success: false,
+                message: 'Enter a valid phone number, including its country calling code.'
+            });
+        }
+
+        const user = await User.findOne({ id: req.user.id });
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+
+        if (user.phone_verified && user.phone_number === phoneNumber) {
+            return res.status(409).json({ success: false, message: 'This phone number is already verified.' });
+        }
+
+        if (await phoneNumberInUse(phoneNumber, { excludeUserId: user.id })) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already registered to another account.'
+            });
+        }
+
+        const requestedChannel = String(req.body.delivery_channel || '').trim().toLowerCase();
+        const defaultChannel = (process.env.OTP_DELIVERY_CHANNEL || 'whatsapp').trim().toLowerCase();
+        const preferredChannel = requestedChannel === 'email' || requestedChannel === 'whatsapp'
+            ? requestedChannel
+            : (defaultChannel === 'email' ? 'email' : 'whatsapp');
+
+        await OTP.deleteMany({ user_id: user.id, purpose: 'phone' });
+        const otp = generateOTP();
+        const otpRecord = await OTP.create({
+            user_id: user.id,
+            email: user.email,
+            phone_number: phoneNumber,
+            otp,
+            purpose: 'phone',
+            delivery_channel: preferredChannel
+        });
+
+        let deliveredChannel = preferredChannel;
+        let fallbackUsed = false;
+
+        if (preferredChannel === 'email') {
+            if (!user.email) {
+                await OTP.deleteOne({ _id: otpRecord._id });
+                return res.status(400).json({
+                    success: false,
+                    message: 'No email address is linked to this account.'
+                });
+            }
+
+            try {
+                await sendOTPEmail(user.email, otp, user.full_name);
+            } catch (emailError) {
+                await OTP.deleteOne({ _id: otpRecord._id });
+                console.error('[Phone Verification] Email delivery failed:', emailError.message);
+                return res.status(502).json({
+                    success: false,
+                    message: 'Could not send the verification code to your email. Please try WhatsApp or try again shortly.',
+                    data: {
+                        phone_number: phoneNumber,
+                        phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                    }
+                });
+            }
+        } else {
+            try {
+                await sendWhatsAppOTP(phoneNumber, otp, user.full_name);
+            } catch (deliveryError) {
+                console.error('[Phone Verification] WhatsApp delivery failed:', deliveryError.message);
+
+                if (user.email) {
+                    try {
+                        await sendOTPEmail(user.email, otp, user.full_name);
+                        deliveredChannel = 'email';
+                        fallbackUsed = true;
+                        otpRecord.delivery_channel = 'email';
+                        await otpRecord.save();
+                    } catch (emailError) {
+                        await OTP.deleteOne({ _id: otpRecord._id });
+                        console.error('[Phone Verification] Email fallback also failed:', emailError.message);
+                        return res.status(502).json({
+                            success: false,
+                            message: 'Could not send the verification code via WhatsApp or email. Please try again shortly.',
+                            data: {
+                                phone_number: phoneNumber,
+                                phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                            }
+                        });
+                    }
+                } else {
+                    await OTP.deleteOne({ _id: otpRecord._id });
+                    return res.status(502).json({
+                        success: false,
+                        message: 'Could not send the verification code. Check that the number is registered on WhatsApp and try again.',
+                        data: {
+                            phone_number: phoneNumber,
+                            phone_verified: user.phone_verified === true && Boolean(user.phone_number)
+                        }
+                    });
+                }
+            }
+        }
+
+        const successMessage = fallbackUsed
+            ? 'WhatsApp delivery is unavailable right now, so we sent your verification code to your email instead. Please check your email.'
+            : deliveredChannel === 'email'
+                ? 'Verification code sent to your email. Please check your inbox or spam folder.'
+                : 'Verification code sent on WhatsApp.';
+
+        return res.status(200).json({
+            success: true,
+            message: successMessage,
+            data: {
+                phone_number: phoneNumber,
+                phone_verified: user.phone_verified === true && Boolean(user.phone_number),
+                delivery_channel: deliveredChannel,
+                fallback_used: fallbackUsed
+            }
+        });
+    } catch (error) {
+        console.error('[Phone Verification] Request error:', error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already registered to another account.'
+            });
+        }
+        return res.status(500).json({ success: false, message: 'Could not request phone verification.' });
+    }
+};
+
+const verifyPhoneVerification = async (req, res) => {
+    try {
+        const otp = String(req.body.otp || '').trim();
+        if (!/^\d{6}$/.test(otp)) {
+            return res.status(400).json({ success: false, message: 'Enter the 6-digit verification code.' });
+        }
+
+        const user = await User.findOne({ id: req.user.id });
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+
+        const otpRecord = await OTP.findOne({
+            user_id: user.id,
+            purpose: 'phone',
+            otp
+        });
+        if (!otpRecord) {
+            return res.status(400).json({ success: false, message: 'Invalid code or the code has expired.' });
+        }
+        if (await phoneNumberInUse(otpRecord.phone_number, { excludeUserId: user.id })) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already registered to another account. Request a new code for a different number.'
+            });
+        }
+
+        const provider = await Provider.findOne({ user_id: user.id });
+        if (provider) {
+            provider.work_phone = otpRecord.phone_number;
+            await provider.save();
+        }
+        user.phone_number = otpRecord.phone_number;
+        user.phone_verified = true;
+        user.contact_details = {
+            ...(user.contact_details?.toObject?.() || user.contact_details || {}),
+            phone_number: otpRecord.phone_number
+        };
+        await user.save();
+        await OTP.deleteOne({ _id: otpRecord._id });
+
+        try {
+            if (redisClient.isReady) await redisClient.del(`user:${user.id}`);
+        } catch (redisError) {
+            console.error('[Phone Verification] Redis cache clear failed:', redisError.message);
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Phone number verified successfully.',
+            data: {
+                id: user.id,
+                full_name: user.full_name,
+                email: user.email,
+                phone_number: user.phone_number,
+                phone_verified: true,
+                user_type: user.user_type
+            }
+        });
+    } catch (error) {
+        console.error('[Phone Verification] Verify error:', error);
+        return res.status(500).json({ success: false, message: 'Could not verify phone number.' });
     }
 };
 
@@ -755,6 +979,7 @@ const loginUser = async (req, res) => {
                 user_type: user.user_type,
                 is_admin: user.is_admin,
                 email_verified: user.email_verified,
+                phone_verified: user.phone_verified,
                 created_at: user.created_at,
                 profile_picture: user.profile_picture || { url: '' },
             };
@@ -834,6 +1059,14 @@ const updateUserProfile = async (req, res) => {
             return res.status(404).json({ success: false, message: 'User not found.' });
         }
 
+        const requestedPhone = req.body.contact_details?.phone_number;
+        if (requestedPhone && normalizePhoneNumber(requestedPhone) !== normalizePhoneNumber(user.phone_number)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Use phone verification to change the phone number on this account.'
+            });
+        }
+
         // Handle profile picture upload
         let profilePictureUrl = user.profile_picture?.url || '';
         if (req.file && req.file.path) {
@@ -869,7 +1102,7 @@ const updateUserProfile = async (req, res) => {
 
             // Sync phone_number if provided in contact_details
             if (req.body.contact_details.phone_number) {
-                user.phone_number = req.body.contact_details.phone_number;
+                user.contact_details.phone_number = user.phone_number;
             }
         }
 
@@ -965,6 +1198,7 @@ const getUserProfile = async (req, res) => {
                         user_type: user.user_type,
                         is_admin: user.is_admin,
                         email_verified: user.email_verified,
+                        phone_verified: user.phone_verified,
                         created_at: user.created_at,
                         profile_picture: user.profile_picture || { url: '' }
                     };
@@ -982,6 +1216,9 @@ const getUserProfile = async (req, res) => {
             });
         }
 
+        user.phone_number = req.user.phone_number;
+        user.phone_verified = req.user.phone_verified;
+
         // Map basic user data to the new profile structure if they're not already set
         // For personal_details
         const personalDetails = user.personal_details || {};
@@ -996,9 +1233,7 @@ const getUserProfile = async (req, res) => {
         if (!contactDetails.email_address) {
             contactDetails.email_address = user.email || '';
         }
-        if (!contactDetails.phone_number) {
-            contactDetails.phone_number = user.phone_number || '';
-        }
+        contactDetails.phone_number = user.phone_number || contactDetails.phone_number || '';
 
         // For location_details
         const locationDetails = user.location_details || {};
@@ -1105,6 +1340,7 @@ const getUserProfile = async (req, res) => {
                 phone_number: user.phone_number,
                 user_type: user.user_type,
                 email_verified: user.email_verified,
+                phone_verified: user.phone_verified,
                 created_at: user.created_at,
                 profile_picture: profilePicture,
                 personal_details: personalDetails,
@@ -1393,6 +1629,7 @@ const socialOAuthLogin = async (req, res) => {
 
         // Normalize provider name
         const normalizedProvider = provider.toLowerCase();
+        const normalizedOAuthPhone = normalizePhoneNumber(userPhone) || '';
 
         // Check if user exists by email or oauth_id
         let user = await User.findOne({
@@ -1457,8 +1694,14 @@ const socialOAuthLogin = async (req, res) => {
             }
 
             // Update phone if provided and user doesn't have one
-            if (userPhone && !user.phone_number) {
-                user.phone_number = userPhone;
+            if (normalizedOAuthPhone && !user.phone_number) {
+                if (await phoneNumberInUse(normalizedOAuthPhone, { excludeUserId: user.id })) {
+                    return res.status(409).json({
+                        success: false,
+                        message: 'This phone number is already registered to another account.'
+                    });
+                }
+                user.phone_number = normalizedOAuthPhone;
             }
 
             // Save to MongoDB
@@ -1483,7 +1726,7 @@ const socialOAuthLogin = async (req, res) => {
                 full_name: userName,
                 email: userEmail.toLowerCase(),
                 password: randomPassword, // Random password, user won't use it
-                phone_number: userPhone || '',
+                phone_number: normalizedOAuthPhone,
                 user_type: 'Patient', // OAuth is only for patients
                 oauth_provider: normalizedProvider,
                 oauth_id: oauthId,
@@ -1515,6 +1758,7 @@ const socialOAuthLogin = async (req, res) => {
             user_type: user.user_type,
             is_admin: user.is_admin,
             email_verified: user.email_verified,
+            phone_verified: user.phone_verified,
             oauth_provider: user.oauth_provider,
             created_at: user.created_at,
             profile_picture: user.profile_picture || { url: '' },
@@ -1568,6 +1812,12 @@ const socialOAuthLogin = async (req, res) => {
         });
     } catch (error) {
         console.error('OAuth login error:', error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already registered to another account.'
+            });
+        }
         res.status(500).json({
             success: false,
             message: 'Something went wrong during OAuth login.',
@@ -2145,8 +2395,7 @@ const logoutUser = async (req, res) => {
             }
         }
 
-        // Get frontend URL from environment or use default
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const frontendUrl = getFrontendUrl();
         const redirectUrl = `${frontendUrl}/Sign-in-Patient`;
 
         res.json({
@@ -2223,6 +2472,8 @@ module.exports = {
     loginUser,
     loginProvider,
     verifyOTP,
+    requestPhoneVerification,
+    verifyPhoneVerification,
     resendOTP,
     getUserProfile,
     updateUserProfile,

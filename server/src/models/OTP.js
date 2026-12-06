@@ -17,6 +17,20 @@ const otpSchema = new mongoose.Schema({
         lowercase: true,
         trim: true
     },
+    phone_number: {
+        type: String,
+        trim: true
+    },
+    purpose: {
+        type: String,
+        enum: ['email', 'phone'],
+        default: 'email'
+    },
+    delivery_channel: {
+        type: String,
+        enum: ['email', 'whatsapp'],
+        default: 'email'
+    },
     otp: {
         type: String,
         required: true

@@ -29,6 +29,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         return <Navigate to={redirectTo} state={{ from: location }} replace />;
     }
 
+    if (
+        requireAuth &&
+        isAuthenticated &&
+        !(user?.phone_verified === true && Boolean(user.phone_number)) &&
+        location.pathname !== '/verify-phone'
+    ) {
+        return <Navigate to="/verify-phone" state={{ from: location }} replace />;
+    }
+
     // Role-based authorization check
     if (requireAuth && isAuthenticated && allowedRoles && allowedRoles.length > 0) {
         const userType = user?.user_type || 'Patient';

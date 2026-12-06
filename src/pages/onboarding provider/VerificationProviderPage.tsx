@@ -87,7 +87,7 @@ function VerificationProviderPage() {
       {
         onSuccess: () => {
           setNotification('resend_success');
-          toast.success('A code has been sent, check your mail');
+          toast.success('A code has been sent to your registered contact method');
           const seconds = 60;
           setCountdown(seconds);
           setCanResend(false);
@@ -197,7 +197,7 @@ function VerificationProviderPage() {
             <AiOutlineCheckCircle className="text-green-500 text-2xl mr-3 mt-1" />
             <div>
               <p className="font-semibold text-gray-900 mb-1">Code sent!</p>
-              <p className="text-sm text-gray-700">A new verification code has been sent to your email.</p>
+              <p className="text-sm text-gray-700">A new verification code has been sent to your registered contact method.</p>
             </div>
           </div>
           <button className="text-gray-400 hover:text-gray-600" onClick={() => setNotification(null)}>
@@ -211,8 +211,8 @@ function VerificationProviderPage() {
           <div className="flex items-start">
             <AiOutlineCheckCircle className="text-green-500 text-2xl mr-3 mt-1" />
             <div>
-              <p className="font-semibold text-gray-900 mb-1">Email verified!</p>
-              <p className="text-sm text-gray-700">Your email has been successfully verified. Welcome aboard!</p>
+              <p className="font-semibold text-gray-900 mb-1">Account verified!</p>
+              <p className="text-sm text-gray-700">Your account has been successfully verified. Welcome aboard!</p>
             </div>
           </div>
           <button className="text-gray-400 hover:text-gray-600" onClick={() => setNotification(null)}>
@@ -244,7 +244,7 @@ function VerificationProviderPage() {
         We sent you a code
       </h1>
       <p className="text-sm text-gray-700 text-center mb-1">
-        Please enter the verification code sent to your email address
+        Please enter the verification code sent to your registered contact method
       </p>
       <p className="text-sm font-medium text-gray-900 text-center mb-8">{email}</p>
 
@@ -270,7 +270,7 @@ function VerificationProviderPage() {
 
       {/* Resend link */}
       <p className="text-sm text-gray-700 text-center">
-        Didn't get the mail? Check spam or{' '}
+        Didn't receive the code? Check your email or WhatsApp messages, or{' '}
         {canResend ? (
           <button 
             onClick={handleResendCode} 

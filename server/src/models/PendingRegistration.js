@@ -65,6 +65,17 @@ const pendingRegistrationSchema = new mongoose.Schema({
     }
 });
 
+pendingRegistrationSchema.index(
+    { phone_number: 1 },
+    {
+        name: 'pending_phone_number_unique',
+        unique: true,
+        partialFilterExpression: {
+            phone_number: { $type: 'string', $gt: '' }
+        }
+    }
+);
+
 // Create and export the Pending Registration model
 const PendingRegistration = mongoose.model('PendingRegistration', pendingRegistrationSchema);
 module.exports = PendingRegistration;

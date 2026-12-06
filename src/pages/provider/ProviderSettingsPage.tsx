@@ -27,6 +27,8 @@ import {
 } from '../../services/providerService';
 import toast from 'react-hot-toast';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
+import { useAuth } from '../../contexts/AuthContext';
+import { normalizePhoneNumber } from '../../utils/phoneNumber';
 
 type SettingsTab =
   | 'Provider details'
@@ -304,6 +306,7 @@ function AddTeamMembersModal({
 
 const ProviderSettingsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<SettingsTab>('Provider details');
 
   // Basic form state (UI-only for now)
@@ -458,12 +461,7 @@ const ProviderSettingsPage: React.FC = () => {
 
   const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
-  const normalizePhoneDigits = (phone: string) => phone.replace(/\D/g, '');
-
-  const isValidPhone = (phone: string) => {
-    const digits = normalizePhoneDigits(phone);
-    return digits.length >= 10 && digits.length <= 15;
-  };
+  const isValidPhone = (phone: string) => normalizePhoneNumber(phone) !== null;
 
   const isValidUrl = (url: string) => {
     const v = url.trim();
@@ -574,7 +572,7 @@ const ProviderSettingsPage: React.FC = () => {
     setProviderName(provider.provider_name || '');
     setAbout(provider.about || '');
     setPrimaryEmail(provider.work_email || userData.email || '');
-    setPrimaryPhone(provider.work_phone || userData.phone_number || '');
+    setPrimaryPhone(userData.phone_number || provider.work_phone || '');
 
     const addr = provider.address || {};
     setAddress(addr.street || '');
@@ -643,7 +641,7 @@ const ProviderSettingsPage: React.FC = () => {
       providerName: provider.provider_name || '',
       about: provider.about || '',
       primaryEmail: provider.work_email || userData.email || '',
-      primaryPhone: provider.work_phone || userData.phone_number || '',
+      primaryPhone: userData.phone_number || provider.work_phone || '',
       address: addr.street || '',
       city: addr.city || '',
       stateVal: addr.state || '',
@@ -1110,6 +1108,21 @@ const ProviderSettingsPage: React.FC = () => {
           You can save once your profile is at least <span className="font-semibold text-[#16202E]">50%</span> complete.
         </div>
       )}
+      <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-white p-4">
+        <div>
+          <p className="text-sm font-semibold text-[#16202E]">Account phone verification</p>
+          <p className={`mt-1 text-xs ${user?.phone_verified === true ? 'text-green-700' : 'text-amber-700'}`}>
+            {user?.phone_verified === true && user.phone_number ? 'Verified' : 'Verification required'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/verify-phone')}
+          className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-[#06202E] hover:bg-gray-50"
+        >
+          {user?.phone_verified === true && user.phone_number ? 'Manage' : 'Verify'}
+        </button>
+      </div>
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
@@ -1370,13 +1383,16 @@ const ProviderSettingsPage: React.FC = () => {
                 <label className="block text-xs text-gray-500 mb-2">Primary phone</label>
                 <input
                   value={primaryPhone}
-                  onChange={(e) => {
-                    setPrimaryPhone(e.target.value);
-                    clearError('primaryPhone');
-                  }}
-                  className={`w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#06202E]/10 ${errors.primaryPhone ? 'border-red-500' : 'border-gray-200'}`}
+                  readOnly
+                  className="w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600"
                 />
-                {errors.primaryPhone && <p className="text-xs text-red-600 mt-1">{errors.primaryPhone}</p>}
+                <button
+                  type="button"
+                  onClick={() => navigate('/verify-phone')}
+                  className="mt-2 text-xs font-medium text-[#06202E] underline"
+                >
+                  Verify or change account phone
+                </button>
               </div>
             </div>
 
