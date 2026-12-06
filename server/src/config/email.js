@@ -1,6 +1,11 @@
 // Email configuration and utility functions
 const nodemailer = require('nodemailer');
 const { getFrontendUrl } = require('./frontendUrl');
+const {
+    renderOtpEmail,
+    renderPasswordResetEmail,
+    renderOffersEmail
+} = require('./emailTemplates');
 
 // Cache transporters per channel to reuse connections (connection pooling)
 const cachedTransporters = {};
@@ -150,7 +155,10 @@ const sendEmail = async (to, subject, html, retriesOrOptions = 3, maybeOptions =
                 from: `"${config.fromName}" <${config.fromEmail}>`,
                 to,
                 subject,
-                html
+                html,
+                ...(Array.isArray(options.attachments) && options.attachments.length > 0
+                    ? { attachments: options.attachments }
+                    : {})
             };
 
             const info = await transporter.sendMail(mailOptions);
@@ -256,21 +264,17 @@ const sendPlainTextEmail = async (to, subject, text, options = {}) => {
  * @returns {Promise} - Email send result
  */
 const sendOTPEmail = async (to, otp, providerName) => {
-    const subject = 'Email Verification - Your OTP Code';
-    const html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-            <h2 style="color: #333333;">Email Verification</h2>
-            <p>Hello ${providerName},</p>
-            <p>Thank you for registering with our service. To complete your registration, please use the following OTP code:</p>
-            <div style="background-color: #f4f4f4; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 5px; margin: 20px 0;">
-                ${otp}
-            </div>
-            <p>This code is valid for 1 hour. If you did not request this OTP, please ignore this email.</p>
-            <p>Best regards,<br>The ResQ Team</p>
-        </div>
-    `;
+    const subject = 'Verify your account · ResQ Health';
+    const { html, attachments } = renderOtpEmail({
+        name: providerName,
+        otp,
+        expiresText: '1 hour'
+    });
 
-    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
+    return await sendEmail(to, subject, html, {
+        channel: EMAIL_CHANNELS.NOREPLY,
+        attachments
+    });
 };
 
 /**
@@ -371,26 +375,16 @@ const sendPasswordResetEmail = async (to, resetToken, userName, resetUrl = null,
     console.log(`[Password Reset Email] Base URL: ${resetLink.split('/reset-password')[0]}`);
     console.log(`[Password Reset Email] Reset link: ${resetLink.substring(0, 65)}...`);
 
-    const subject = 'Password Reset Request - ResQ Healthcare';
-    const html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px;">
-            <h2 style="color: #333333;">Password Reset Request</h2>
-            <p>Hello ${userName},</p>
-            <p>We received a request to reset your password for your ResQ Healthcare account.</p>
-            <p>Click the button below to reset your password:</p>
-            <div style="text-align: center; margin: 30px 0;">
-                <a href="${resetLink}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Reset Password</a>
-            </div>
-            <p>Or copy and paste this link into your browser:</p>
-            <p style="word-break: break-all; color: #666; font-size: 12px;">${resetLink}</p>
-            <p><strong>This link will expire in 1 hour.</strong></p>
-            <p>If you did not request a password reset, please ignore this email. Your password will remain unchanged.</p>
-            <p>For security reasons, if you continue to receive password reset emails you did not request, please contact our support team.</p>
-            <p>Best regards,<br>The ResQ Healthcare Team</p>
-        </div>
-    `;
+    const subject = 'Reset your password · ResQ Health';
+    const { html, attachments } = renderPasswordResetEmail({
+        name: userName,
+        resetLink
+    });
 
-    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
+    return await sendEmail(to, subject, html, {
+        channel: EMAIL_CHANNELS.NOREPLY,
+        attachments
+    });
 };
 
 /**
@@ -418,12 +412,14 @@ const sendEmailWithAttachment = async (to, subject, html, attachment, options = 
 
             const transporter = createTransporter(config.channel);
 
+            const inlineAttachments = Array.isArray(options.attachments) ? options.attachments : [];
             const mailOptions = {
                 from: `"${config.fromName}" <${config.fromEmail}>`,
                 to,
                 subject,
                 html,
                 attachments: [
+                    ...inlineAttachments,
                     {
                         filename: attachment.filename,
                         content: attachment.content
@@ -461,55 +457,17 @@ const sendEmailWithAttachment = async (to, subject, html, attachment, options = 
  * @returns {Promise} - Email send result
  */
 const sendExclusiveOffersEmail = async (to, userName = 'Valued Customer', offerBody = '') => {
-    const subject = 'Exclusive Offers - ResQ Healthcare';
+    const subject = 'Exclusive Offers · ResQ Health';
+    const { html, attachments } = renderOffersEmail({
+        name: userName,
+        offerHtml: offerBody,
+        ctaUrl: getFrontendUrl()
+    });
 
-    // Default offer body if none provided
-    const defaultOfferBody = `
-        <h3 style="color: #4CAF50; margin-top: 20px;">🎉 Special Discounts Available!</h3>
-        <p>We're excited to offer you exclusive deals on our healthcare services:</p>
-        <ul style="line-height: 1.8;">
-            <li><strong>20% OFF</strong> on all diagnostic services</li>
-            <li><strong>15% OFF</strong> on specialist consultations</li>
-            <li><strong>Free</strong> health check-up for new patients</li>
-        </ul>
-        <p>Don't miss out on these limited-time offers! Book your appointment today.</p>
-    `;
-
-    const html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 5px; background-color: #ffffff;">
-            <div style="text-align: center; margin-bottom: 30px;">
-                <h1 style="color: #4CAF50; margin: 0;">ResQ Healthcare</h1>
-                <p style="color: #666; margin: 5px 0;">Your Health, Our Priority</p>
-            </div>
-            
-            <h2 style="color: #333333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">Exclusive Offers Just For You!</h2>
-            
-            <p>Hello ${userName},</p>
-            <p>Thank you for your interest in our exclusive offers. We're delighted to share special deals tailored just for you!</p>
-            
-            <div style="background-color: #f9f9f9; padding: 20px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #4CAF50;">
-                ${offerBody || defaultOfferBody}
-            </div>
-            
-            <div style="text-align: center; margin: 30px 0;">
-                <a href="${getFrontendUrl()}" style="background-color: #4CAF50; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">View Offers & Book Now</a>
-            </div>
-            
-            <p style="color: #666; font-size: 12px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
-                <strong>Terms & Conditions:</strong><br>
-                Offers are subject to availability and may vary by location. Some restrictions may apply. 
-                Please contact us for more details about these exclusive offers.
-            </p>
-            
-            <p style="color: #666; font-size: 12px; margin-top: 20px;">
-                If you have any questions, feel free to reach out to our support team.<br>
-                Best regards,<br>
-                <strong>The ResQ Healthcare Team</strong>
-            </p>
-        </div>
-    `;
-
-    return await sendEmail(to, subject, html, { channel: EMAIL_CHANNELS.NOREPLY });
+    return await sendEmail(to, subject, html, {
+        channel: EMAIL_CHANNELS.NOREPLY,
+        attachments
+    });
 };
 
 module.exports = {
