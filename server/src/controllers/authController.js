@@ -907,53 +907,47 @@ const resendOTP = async (req, res) => {
 // @access  Public
 const loginUser = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { identifier, email, phone_number, password } = req.body;
+        const rawIdentifier = String(identifier || email || phone_number || '').trim();
 
-        // Normalize email to lowercase for consistent matching
-        const normalizedEmail = email ? email.toLowerCase().trim() : null;
-
-        if (!normalizedEmail) {
+        if (!rawIdentifier) {
             return res.status(400).json({
                 success: false,
-                message: 'Email is required.'
+                message: 'Email address or phone number is required.'
             });
         }
 
-        // Check Redis cache first for user data
-        let user = null;
-        let cachedUserData = null;
-        try {
-            if (redisClient.isReady) {
-                // Try to find user by email in cache (we need to maintain an email->id mapping or query DB)
-                // For login, we still need DB query but can cache the result
-                const cacheKey = `user:email:${normalizedEmail}`;
-                const cachedId = await redisClient.get(cacheKey);
-                if (cachedId) {
-                    const userCacheKey = `user:${cachedId}`;
-                    cachedUserData = await redisClient.get(userCacheKey);
-                    if (cachedUserData) {
-                        cachedUserData = JSON.parse(cachedUserData);
-                    }
-                }
-            }
-        } catch (redisError) {
-            // Continue without cache
+        const isEmailLogin = rawIdentifier.includes('@');
+        const normalizedEmail = isEmailLogin ? rawIdentifier.toLowerCase() : null;
+        const normalizedPhone = !isEmailLogin ? normalizePhoneNumber(rawIdentifier) : null;
+
+        if (!isEmailLogin && !normalizedPhone) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please enter a valid email address or phone number.'
+            });
         }
 
-        // Find user by email - use direct lookup since email is stored lowercase and indexed
+        // Find user by email or phone number
         // Don't use lean() because we need to call matchPassword method
-        if (!cachedUserData) {
+        let user = null;
+        if (isEmailLogin) {
             user = await User.findOne({ email: normalizedEmail }).select('+password');
         } else {
-            // Use cached data but still need to verify password from DB
-            user = await User.findOne({ email: normalizedEmail }).select('+password');
+            user = await User.findOne({
+                $or: [
+                    { phone_number: normalizedPhone },
+                    { phone_number: rawIdentifier },
+                    { 'contact_details.phone_number': normalizedPhone }
+                ]
+            }).select('+password');
         }
 
         // Check if user exists
         if (!user) {
             return res.status(401).json({
                 success: false,
-                message: 'Invalid email or password.'
+                message: 'Invalid email/phone number or password.'
             });
         }
 
@@ -1017,7 +1011,9 @@ const loginUser = async (req, res) => {
             try {
                 if (redisClient.isReady) {
                     await redisClient.set(`user:${user.id}`, JSON.stringify(userData), { EX: 60 * 60 * 24 }); // Expire in 24 hours
-                    await redisClient.set(`user:email:${normalizedEmail}`, user.id, { EX: 60 * 60 * 24 });
+                    if (user.email) {
+                        await redisClient.set(`user:email:${user.email.toLowerCase()}`, user.id, { EX: 60 * 60 * 24 });
+                    }
                 }
             } catch (redisError) {
                 // Continue without Redis caching
@@ -1033,7 +1029,7 @@ const loginUser = async (req, res) => {
         } else {
             return res.status(401).json({
                 success: false,
-                message: 'Invalid email or password.'
+                message: 'Invalid email/phone number or password.'
             });
         }
     } catch (error) {
