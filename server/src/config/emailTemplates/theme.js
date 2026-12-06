@@ -1,5 +1,6 @@
 const { getFrontendUrl } = require('../frontendUrl');
-const { getAssetBuffer } = require('./assets');
+
+const DEFAULT_PUBLIC_ASSET_BASE = 'https://resq-client.vercel.app/email-assets/';
 
 /**
  * Central brand & visual tokens for ResQ Email Kit (Direction 03 · "The Friendly Healthcare").
@@ -55,51 +56,23 @@ const getSupportUrl = () => {
 };
 
 /**
- * Resolve logo & illustration sources.
- * - If EMAIL_ASSET_BASE_URL is set (e.g. https://resqhealth.africa/email-assets/), uses hosted URLs.
- * - Otherwise embeds PNGs as inline CID attachments (works everywhere including Gmail, Zoho, Outlook, staging).
+ * Resolve logo & illustration sources as public HTTPS URLs so images render
+ * directly in their layout positions across all email clients (Gmail, Outlook,
+ * Apple Mail, Zoho, Proton, webmail) without appearing as file attachments.
+ *
+ * Priority:
+ * 1. process.env.EMAIL_ASSET_BASE_URL (when explicitly configured)
+ * 2. Default public ResQ deployment (https://resq-client.vercel.app/email-assets/)
  */
 const resolveAssets = (illustrationKey = 'booking') => {
-    const assetBase = (process.env.EMAIL_ASSET_BASE_URL || '').trim();
     const illus = EMAIL_THEME.illustrations[illustrationKey] || EMAIL_THEME.illustrations.booking;
-
-    if (assetBase) {
-        const normalizedBase = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
-        return {
-            logoSrc: `${normalizedBase}${EMAIL_THEME.logo.publicName}`,
-            illusSrc: `${normalizedBase}${illus.publicName}`,
-            attachments: []
-        };
-    }
-
-    const attachments = [];
-    const logoBuffer = getAssetBuffer('logo');
-    if (logoBuffer) {
-        attachments.push({
-            filename: 'resq-logo.png',
-            content: logoBuffer,
-            contentType: 'image/png',
-            cid: 'resq-logo',
-            contentDisposition: 'inline'
-        });
-    }
-
-    const illusKey = EMAIL_THEME.illustrations[illustrationKey] ? illustrationKey : 'booking';
-    const illusBuffer = getAssetBuffer(illusKey);
-    if (illusBuffer) {
-        attachments.push({
-            filename: illus.file,
-            content: illusBuffer,
-            contentType: 'image/png',
-            cid: 'resq-illus',
-            contentDisposition: 'inline'
-        });
-    }
+    const assetBase = (process.env.EMAIL_ASSET_BASE_URL || DEFAULT_PUBLIC_ASSET_BASE).trim();
+    const normalizedBase = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
 
     return {
-        logoSrc: 'cid:resq-logo',
-        illusSrc: 'cid:resq-illus',
-        attachments
+        logoSrc: `${normalizedBase}${EMAIL_THEME.logo.publicName}`,
+        illusSrc: `${normalizedBase}${illus.publicName}`,
+        attachments: []
     };
 };
 
