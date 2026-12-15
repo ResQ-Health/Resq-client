@@ -5,7 +5,11 @@ const User = require('../models/User');
 const Provider = require('../models/Provider');
 const ClientAuthOtp = require('../models/ClientAuthOtp');
 const { sendOTPEmail } = require('../config/email');
-const { sendWhatsAppOTP } = require('../config/reawap');
+const {
+    sendTwilioPhoneOtp,
+    checkTwilioPhoneOtp,
+    isTwilioVerifyConfigured,
+} = require('../config/twilio');
 const { normalizePhoneNumber, phoneNumberInUse } = require('../utils/phoneNumber');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -242,26 +246,33 @@ const sendPortalOtp = async (req, res) => {
             });
         }
 
-        const otpCode = generateNumericOtp();
-        const codeHash = sha256(otpCode);
+        const shouldSend =
+            safePurpose !== 'reset' || (existingUser && userMatchesRole(existingUser, safeRole));
+
+        if (safeChannel === 'phone' && shouldSend && !isTwilioVerifyConfigured()) {
+            return res.status(503).json({
+                success: false,
+                message: 'Phone code delivery is unavailable right now. Please use Continue with email, Google, or Sign in with a password.'
+            });
+        }
+
+        const otpCode = safeChannel === 'email' ? generateNumericOtp() : null;
+        const codeHash = safeChannel === 'email' ? sha256(otpCode) : 'twilio_verify';
         const expiresAt = new Date(now + OTP_TTL_MS);
         const resendAt = new Date(now + OTP_COOLDOWN_MS);
         const nextResends = isResend ? (existingOtp?.resends || 0) + 1 : 0;
-
-        // On password reset, only dispatch if a matching user exists (prevent enumeration)
-        const shouldSend =
-            safePurpose !== 'reset' || (existingUser && userMatchesRole(existingUser, safeRole));
 
         if (shouldSend) {
             try {
                 if (safeChannel === 'email') {
                     await sendOTPEmail(normalizedDest, otpCode, existingUser?.full_name || '');
                 } else {
-                    await sendWhatsAppOTP(normalizedDest, otpCode, existingUser?.full_name || '');
+                    await sendTwilioPhoneOtp(normalizedDest);
                 }
             } catch (deliveryError) {
                 console.error(`[Portal OTP] Delivery error (${safeChannel}):`, deliveryError.message);
-                return res.status(503).json({
+                const status = deliveryError?.status === 429 ? 429 : 503;
+                return res.status(status).json({
                     success: false,
                     message:
                         safeChannel === 'phone'
@@ -349,8 +360,7 @@ const verifyPortalOtp = async (req, res) => {
             });
         }
 
-        const submittedHash = sha256(String(code).trim());
-        if (!safeHashEqual(record.codeHash, submittedHash)) {
+        const recordFailedAttempt = async () => {
             record.attempts = (record.attempts || 0) + 1;
             if (record.attempts >= OTP_MAX_ATTEMPTS) {
                 const lockMs = record.lockCount > 0 ? OTP_LOCK_REPEAT_MS : OTP_LOCK_FIRST_MS;
@@ -374,6 +384,40 @@ const verifyPortalOtp = async (req, res) => {
                 left: OTP_MAX_ATTEMPTS - record.attempts,
                 message: 'That code is not right.'
             });
+        };
+
+        const trimmedCode = String(code).trim();
+        if (safeChannel === 'phone' && record.codeHash === 'twilio_verify') {
+            let twilioResult;
+            try {
+                twilioResult = await checkTwilioPhoneOtp(normalizedDest, trimmedCode);
+            } catch (verifyError) {
+                console.error('[Portal OTP] Twilio verification check error:', verifyError.message);
+                const status = verifyError?.status === 429 ? 429 : 503;
+                return res.status(status).json({
+                    success: false,
+                    message: 'Unable to verify that phone code right now. Please try again.'
+                });
+            }
+
+            if (twilioResult.expired) {
+                record.codeHash = null;
+                await record.save();
+                return res.status(400).json({
+                    success: false,
+                    error: 'expired',
+                    message: 'That code has expired. Send a new code.'
+                });
+            }
+
+            if (!twilioResult.valid) {
+                return recordFailedAttempt();
+            }
+        } else {
+            const submittedHash = sha256(trimmedCode);
+            if (!safeHashEqual(record.codeHash, submittedHash)) {
+                return recordFailedAttempt();
+            }
         }
 
         await ClientAuthOtp.deleteOne({ _id: record._id });
