@@ -103,33 +103,60 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             }
         }
 
-        // Check for existing token on app load
-        const storedToken = localStorage.getItem('authToken');
-        const storedUser = localStorage.getItem('user');
+        // Check for existing token on app load and keep tabs in sync
+        const syncFromStorage = () => {
+            const storedToken = localStorage.getItem('authToken');
+            const storedUser = localStorage.getItem('user');
 
-        if (storedToken && storedUser) {
-            try {
-                const userData: User = JSON.parse(storedUser);
-                // Normalize onboarding flag for providers so routing works consistently
-                const normalizedUser: User = {
-                    ...userData,
-                    is_onboarding_complete:
-                        userData.is_onboarding_complete ??
-                        userData.provider?.profile_complete ??
-                        userData.profile_complete,
-                };
-                setToken(storedToken);
-                setUser(normalizedUser);
-                // Keep localStorage normalized as well (helps PublicRoute on reload)
-                localStorage.setItem('user', JSON.stringify(normalizedUser));
-            } catch (error) {
-                // Clear invalid data
-                localStorage.removeItem('authToken');
-                localStorage.removeItem('user');
+            if (storedToken && storedUser) {
+                try {
+                    const userData: User = JSON.parse(storedUser);
+                    const normalizedUser: User = {
+                        ...userData,
+                        is_onboarding_complete:
+                            userData.is_onboarding_complete ??
+                            userData.provider?.profile_complete ??
+                            userData.profile_complete,
+                    };
+                    setToken(storedToken);
+                    setUser(normalizedUser);
+                } catch {
+                    localStorage.removeItem('authToken');
+                    localStorage.removeItem('user');
+                    setToken(null);
+                    setUser(null);
+                }
+            } else {
+                setToken(null);
+                setUser(null);
             }
-        }
+        };
+
+        syncFromStorage();
         setLoading(false);
-    }, []);
+
+        const handleStorage = (event: StorageEvent) => {
+            if (event.key === null || event.key === 'authToken' || event.key === 'user') {
+                syncFromStorage();
+                queryClient.invalidateQueries({ queryKey: ['userProfile'] });
+            }
+        };
+        const handleFocusOrVisible = () => {
+            if (document.visibilityState === 'visible') {
+                syncFromStorage();
+            }
+        };
+
+        window.addEventListener('storage', handleStorage);
+        window.addEventListener('focus', syncFromStorage);
+        document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+        return () => {
+            window.removeEventListener('storage', handleStorage);
+            window.removeEventListener('focus', syncFromStorage);
+            document.removeEventListener('visibilitychange', handleFocusOrVisible);
+        };
+    }, [queryClient]);
 
     // Listen for user update events from profile updates
     useEffect(() => {

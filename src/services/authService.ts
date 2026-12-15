@@ -559,9 +559,11 @@ export const useExchangeHandoffToken = () => {
             if (data.data?.token) {
                 localStorage.setItem('authToken', data.data.token);
                 localStorage.setItem('user', JSON.stringify(data.data));
+                apiClient.defaults.headers.common['Authorization'] = `Bearer ${data.data.token}`;
             }
 
             queryClient.invalidateQueries({ queryKey: ['user'] });
+            queryClient.invalidateQueries({ queryKey: ['userProfile'] });
         },
         onError: (error: any) => {
             console.error('Handoff exchange mutation error:', error);
