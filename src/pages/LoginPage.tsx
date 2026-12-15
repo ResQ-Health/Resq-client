@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
+import SignupChooser from '../components/SignupChooser';
 import googleLogo from '/icons/googleicon.png';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import { useLogin, useOAuthLogin, useExchangeHandoffToken } from '../services/authService';
@@ -381,12 +382,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
 
         {/* Footer / Sign Up Switch */}
         <div className="mt-8 pt-6 border-t border-gray-100 text-center">
-          <p className="text-sm text-gray-600">
-            Don't have an account yet?{' '}
-            <Link to="/" className="text-[#06202E] font-semibold underline hover:opacity-80">
-              Sign up as a Patient
-            </Link>
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-1 text-sm text-gray-600">
+            <span>Don't have an account yet?</span>
+            <SignupChooser triggerClassName="text-[#06202E] font-semibold underline hover:opacity-80" />
+          </div>
         </div>
       </div>
     </div>

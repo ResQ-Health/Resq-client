@@ -52,23 +52,21 @@ describe('Navbar doctor referral handoff behavior', () => {
     mockRedirectWithHandoff.mockResolvedValue(`${DOCTOR_REFERRAL_URL}?handoff=code-123`)
   })
 
-  it('renders plain DOCTOR_REFERRAL_URL links without calling redirectWithHandoff when unauthenticated', () => {
-    renderNavbar('/login')
+  it('renders SignupChooser on onboarding pages when unauthenticated', () => {
+    renderNavbar('/onboarding')
 
-    const doctorLink = screen.getByText('Are you a doctor?').closest('a') as HTMLAnchorElement
-    const signUpLink = screen.getByText('Sign up').closest('a') as HTMLAnchorElement
-
-    expect(doctorLink).toHaveAttribute('href', DOCTOR_REFERRAL_URL)
-    expect(signUpLink).toHaveAttribute('href', DOCTOR_REFERRAL_URL)
-
-    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
-    doctorLink.dispatchEvent(clickEvent)
-
-    expect(clickEvent.defaultPrevented).toBe(false)
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument()
     expect(mockRedirectWithHandoff).not.toHaveBeenCalled()
   })
 
-  it('renders the profile button instead of doctor referral links when isAuthenticated is true', () => {
+  it('hides SignupChooser on /login when unauthenticated', () => {
+    renderNavbar('/login')
+
+    expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument()
+    expect(mockRedirectWithHandoff).not.toHaveBeenCalled()
+  })
+
+  it('renders the profile button instead of SignupChooser when isAuthenticated is true', () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       user: {
@@ -80,8 +78,7 @@ describe('Navbar doctor referral handoff behavior', () => {
     renderNavbar('/onboarding')
 
     expect(screen.getByText('Dr.')).toBeInTheDocument()
-    expect(screen.queryByText('Are you a doctor?')).not.toBeInTheDocument()
-    expect(screen.queryByText('Sign up')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument()
     expect(mockRedirectWithHandoff).not.toHaveBeenCalled()
   })
 
@@ -103,14 +100,5 @@ describe('Navbar doctor referral handoff behavior', () => {
     })
 
     openSpy.mockRestore()
-  })
-
-  it('allows clicking Sign up on /login without triggering handoff when unauthenticated', () => {
-    renderNavbar('/login')
-
-    const signUpLink = screen.getByText('Sign up').closest('a') as HTMLAnchorElement
-    fireEvent.click(signUpLink)
-
-    expect(mockRedirectWithHandoff).not.toHaveBeenCalled()
   })
 })
