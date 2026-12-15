@@ -29,6 +29,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
   const oauthLoginMutation = useOAuthLogin();
   const handoffExchangeMutation = useExchangeHandoffToken();
   const exchangedCodeRef = useRef<string | null>(null);
+  const handledHandoffSuccessRef = useRef(false);
 
   const isProviderPortal = expectedRole === 'provider';
   const canonicalPath = isProviderPortal
@@ -243,25 +244,51 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
       return;
     }
 
-    exchangedCodeRef.current = handoffCode;
     params.delete('handoff');
     params.delete('code');
     const cleanSearch = params.toString();
     const cleanUrl = `${location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${location.hash}`;
-    window.history.replaceState({}, '', cleanUrl);
 
-    handoffExchangeMutation.mutate(
-      { code: handoffCode },
-      {
-        onSuccess: (data) => {
-          handleSuccessfulAuth(data);
-        },
-        onError: () => {
-          // Toast error is handled by useExchangeHandoffToken
-        },
+    const timer = window.setTimeout(() => {
+      if (exchangedCodeRef.current === handoffCode) {
+        return;
       }
-    );
+
+      exchangedCodeRef.current = handoffCode;
+      handledHandoffSuccessRef.current = false;
+      window.history.replaceState({}, '', cleanUrl);
+
+      handoffExchangeMutation.mutate(
+        { code: handoffCode },
+        {
+          onSuccess: (data) => {
+            if (!handledHandoffSuccessRef.current) {
+              handledHandoffSuccessRef.current = true;
+              handleSuccessfulAuth(data);
+            }
+          },
+          onError: () => {
+            // Toast error is handled by useExchangeHandoffToken
+          },
+        }
+      );
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [location.search, location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (
+      handoffExchangeMutation.isSuccess &&
+      handoffExchangeMutation.data &&
+      !handledHandoffSuccessRef.current
+    ) {
+      handledHandoffSuccessRef.current = true;
+      handleSuccessfulAuth(handoffExchangeMutation.data);
+    }
+  }, [handoffExchangeMutation.isSuccess, handoffExchangeMutation.data]);
 
   const isPending =
     loginMutation.isPending ||

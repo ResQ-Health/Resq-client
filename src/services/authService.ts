@@ -465,11 +465,22 @@ export const getUserProfile = async (): Promise<any> => {
     }
 };
 
+const hasVerifiedPhoneInStorage = (): boolean => {
+    try {
+        const rawUser = localStorage.getItem('user');
+        if (!rawUser) return false;
+        const parsedUser = JSON.parse(rawUser);
+        return parsedUser?.phone_verified === true && Boolean(parsedUser?.phone_number);
+    } catch {
+        return false;
+    }
+};
+
 export const useGetUserProfile = () => {
     return useQuery({
         queryKey: ['userProfile'],
         queryFn: getUserProfile,
-        enabled: !!localStorage.getItem('authToken'),
+        enabled: !!localStorage.getItem('authToken') && hasVerifiedPhoneInStorage(),
         staleTime: 5 * 60 * 1000,
     });
 };
@@ -550,11 +561,40 @@ export const useLogin = () => {
     });
 };
 
+const recentHandoffExchanges = new Map<string, Promise<any>>();
+
+const dedupedExchangeHandoffToken = (payload: { code: string }) => {
+    const code = payload.code.trim();
+    const existing = recentHandoffExchanges.get(code);
+    if (existing) {
+        return existing;
+    }
+
+    const request = exchangeHandoffToken({ code })
+        .then((response) => {
+            window.setTimeout(() => {
+                if (recentHandoffExchanges.get(code) === request) {
+                    recentHandoffExchanges.delete(code);
+                }
+            }, 2000);
+            return response;
+        })
+        .catch((error) => {
+            if (recentHandoffExchanges.get(code) === request) {
+                recentHandoffExchanges.delete(code);
+            }
+            throw error;
+        });
+
+    recentHandoffExchanges.set(code, request);
+    return request;
+};
+
 export const useExchangeHandoffToken = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: exchangeHandoffToken,
+        mutationFn: dedupedExchangeHandoffToken,
         onSuccess: (data) => {
             if (data.data?.token) {
                 localStorage.setItem('authToken', data.data.token);
