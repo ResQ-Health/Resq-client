@@ -5,7 +5,7 @@ const { redisClient } = require('../config/redis');
 
 const isPhoneVerificationRoute = (req) =>
     req.baseUrl.endsWith('/auth') &&
-    ['/phone-otp/request', '/phone-otp/verify', '/logout'].includes(req.path);
+    ['/phone-otp/request', '/phone-otp/verify', '/handoff/create', '/logout'].includes(req.path);
 
 const enforcePhoneVerification = (req, res) => {
     if ((req.user.phone_verified === true && Boolean(req.user.phone_number)) || isPhoneVerificationRoute(req)) return false;

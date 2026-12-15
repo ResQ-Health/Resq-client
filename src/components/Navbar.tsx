@@ -5,10 +5,10 @@ import { useFilters } from '../contexts/FilterContext'
 import { ProfileMenu } from './ProfileMenu'
 import logo from '/icons/Logomark (1).png'
 // import profileIcon from '../../public/icons/profile.png'
-import { useGetUserProfile } from '../services/authService'
+import { redirectWithHandoff, useGetUserProfile } from '../services/authService'
 
 import SignupChooser from './SignupChooser'
-// import { DOCTOR_REFERRAL_URL } from '../config/api'
+import { DOCTOR_REFERRAL_URL } from '../config/api'
 
 function Navbar() {
   const location = useLocation();
@@ -20,6 +20,16 @@ function Navbar() {
   const { data: profileData } = useGetUserProfile();
   let centerContent;
   let rightContent;
+
+  const handleDoctorReferralClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isAuthenticated) return;
+    e.preventDefault();
+    try {
+      await redirectWithHandoff(DOCTOR_REFERRAL_URL, { targetRole: 'provider' });
+    } catch {
+      window.open(DOCTOR_REFERRAL_URL, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   const getUserInitials = () => {
     if (!user?.full_name) return 'U';
@@ -108,6 +118,7 @@ function Navbar() {
           href={DOCTOR_REFERRAL_URL}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={handleDoctorReferralClick}
           className="text-gray-700 hover:text-gray-900 text-xs sm:text-sm hidden sm:inline transition-colors"
         >
           Are you a doctor?

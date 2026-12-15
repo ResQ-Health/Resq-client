@@ -153,6 +153,8 @@ export const API_ENDPOINTS = {
             LOGOUT: '/api/v1/auth/logout',
             ME: '/api/v1/auth/me', // User Profile (Shared)
             OAUTH_LOGIN: '/api/v1/auth/oauth/login',
+            CREATE_HANDOFF: '/api/v1/auth/handoff/create',
+            EXCHANGE_HANDOFF: '/api/v1/auth/handoff/exchange',
         },
         LOCATIONS: {
             COUNTRIES: '/api/v1/locations/countries',

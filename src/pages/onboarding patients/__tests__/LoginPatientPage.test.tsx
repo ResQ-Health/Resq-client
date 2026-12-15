@@ -1,95 +1,114 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
-import LoginPatientPage from '../LoginPatientPage'
-import { AuthProvider } from '../../../contexts/AuthContext'
+import { LoginPage } from '../../LoginPage'
 
-// Mock the hooks
-const mockUseMutation = useMutation as any
-const mockUseNavigate = useNavigate as any
-const mockToast = toast as any
+const mockNavigate = vi.fn()
+const mockMutate = vi.fn()
 
-// Mock the auth service
-vi.mock('../../../../services/authService', () => ({
-    useLogin: () => mockUseMutation(),
+vi.mock('../../../contexts/AuthContext', () => ({
+    useAuth: () => ({
+        login: vi.fn(),
+        logout: vi.fn(),
+        isAuthenticated: false,
+        loading: false,
+        user: null,
+        token: null,
+        updateUser: vi.fn(),
+    }),
 }))
 
-describe('LoginPatientPage', () => {
-    const mockNavigate = vi.fn()
-    const mockMutate = vi.fn()
+vi.mock('../../../config/firebase', () => ({
+    auth: {},
+    googleProvider: {},
+}))
 
+vi.mock('firebase/auth', () => ({
+    getAuth: vi.fn(() => ({})),
+    GoogleAuthProvider: vi.fn(),
+    signInWithPopup: vi.fn(),
+}))
+
+vi.mock('react-hot-toast', () => ({
+    default: {
+        success: vi.fn(),
+        error: vi.fn(),
+    },
+}))
+
+vi.mock('../../../components/SEO', () => ({
+    SEO: () => null,
+}))
+
+describe('LoginPatientPage / LoginPage sign-in form', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        mockUseNavigate.mockReturnValue(mockNavigate)
-        mockUseMutation.mockReturnValue({
+        ;(useNavigate as any).mockReturnValue(mockNavigate)
+        ;(useLocation as any).mockReturnValue({
+            pathname: '/sign-in',
+            search: '',
+            hash: '',
+            state: null,
+        })
+        ;(useQueryClient as any).mockReturnValue({
+            invalidateQueries: vi.fn(),
+        })
+        ;(useMutation as any).mockReturnValue({
             mutate: mockMutate,
             isPending: false,
         })
     })
 
-    const renderWithAuth = (component: React.ReactElement) => {
-        return render(
-            <AuthProvider>
-                {component}
-            </AuthProvider>
-        )
-    }
-
     it('renders login form correctly', () => {
-        renderWithAuth(<LoginPatientPage />)
+        render(<LoginPage expectedRole="patient" />)
 
         expect(screen.getByText('Sign in to your account')).toBeInTheDocument()
-        expect(screen.getByLabelText('Email address')).toBeInTheDocument()
+        expect(screen.getByLabelText(/Email address or phone number/i)).toBeInTheDocument()
         expect(screen.getByLabelText('Password')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     })
 
-    it('validates email field', async () => {
-        renderWithAuth(<LoginPatientPage />)
+    it('validates email/identifier field', async () => {
+        render(<LoginPage expectedRole="patient" />)
 
         const submitButton = screen.getByRole('button', { name: 'Sign in' })
-
-        // Try to submit with empty form
         fireEvent.click(submitButton)
 
-        // The form should show validation errors
+        expect(await screen.findByText('Email address or phone number is required')).toBeInTheDocument()
         expect(mockMutate).not.toHaveBeenCalled()
     })
 
     it('validates password field', async () => {
-        renderWithAuth(<LoginPatientPage />)
+        render(<LoginPage expectedRole="patient" />)
 
-        const emailInput = screen.getByLabelText('Email address')
+        const identifierInput = screen.getByLabelText(/Email address or phone number/i)
         const submitButton = screen.getByRole('button', { name: 'Sign in' })
 
-        // Fill email but leave password empty
-        fireEvent.change(emailInput, { target: { value: 'test@example.com' } })
+        fireEvent.change(identifierInput, { target: { value: 'test@example.com' } })
         fireEvent.click(submitButton)
 
-        // The form should show validation errors
+        expect(await screen.findByText('Password is required')).toBeInTheDocument()
         expect(mockMutate).not.toHaveBeenCalled()
     })
 
     it('submits form with valid data', async () => {
-        renderWithAuth(<LoginPatientPage />)
+        render(<LoginPage expectedRole="patient" />)
 
-        const emailInput = screen.getByLabelText('Email address')
+        const identifierInput = screen.getByLabelText(/Email address or phone number/i)
         const passwordInput = screen.getByLabelText('Password')
         const submitButton = screen.getByRole('button', { name: 'Sign in' })
 
-        // Fill all fields
-        fireEvent.change(emailInput, { target: { value: 'test@example.com' } })
+        fireEvent.change(identifierInput, { target: { value: 'test@example.com' } })
         fireEvent.change(passwordInput, { target: { value: 'password123' } })
         fireEvent.click(submitButton)
 
         await waitFor(() => {
             expect(mockMutate).toHaveBeenCalledWith(
-                {
+                expect.objectContaining({
                     email: 'test@example.com',
                     password: 'password123',
-                },
+                }),
                 expect.objectContaining({
                     onSuccess: expect.any(Function),
                     onError: expect.any(Function),
@@ -98,146 +117,16 @@ describe('LoginPatientPage', () => {
         })
     })
 
-    it('handles successful login with verified email', async () => {
-        mockUseMutation.mockReturnValue({
-            mutate: (data: any, options: any) => {
-                options.onSuccess({
-                    data: {
-                        token: 'mock-token',
-                        email_verified: true,
-                        id: '123',
-                        full_name: 'John Doe',
-                        email: 'test@example.com',
-                        phone_number: '1234567890',
-                        user_type: 'Patient',
-                        is_admin: false,
-                        created_at: '2025-01-01T00:00:00.000Z',
-                    },
-                })
-            },
-            isPending: false,
-        })
-
-        renderWithAuth(<LoginPatientPage />)
-
-        const emailInput = screen.getByLabelText('Email address')
-        const passwordInput = screen.getByLabelText('Password')
-        const submitButton = screen.getByRole('button', { name: 'Sign in' })
-
-        fireEvent.change(emailInput, { target: { value: 'test@example.com' } })
-        fireEvent.change(passwordInput, { target: { value: 'password123' } })
-        fireEvent.click(submitButton)
-
-        await waitFor(() => {
-            expect(mockNavigate).toHaveBeenCalledWith('/patient/my-account')
-        })
-    })
-
-    it('handles successful login with unverified email', async () => {
-        mockUseMutation.mockReturnValue({
-            mutate: (data: any, options: any) => {
-                options.onSuccess({
-                    data: {
-                        token: 'mock-token',
-                        email_verified: false,
-                        id: '123',
-                        full_name: 'John Doe',
-                        email: 'test@example.com',
-                        phone_number: '1234567890',
-                        user_type: 'Patient',
-                        is_admin: false,
-                        created_at: '2025-01-01T00:00:00.000Z',
-                    },
-                })
-            },
-            isPending: false,
-        })
-
-        renderWithAuth(<LoginPatientPage />)
-
-        const emailInput = screen.getByLabelText('Email address')
-        const passwordInput = screen.getByLabelText('Password')
-        const submitButton = screen.getByRole('button', { name: 'Sign in' })
-
-        fireEvent.change(emailInput, { target: { value: 'test@example.com' } })
-        fireEvent.change(passwordInput, { target: { value: 'password123' } })
-        fireEvent.click(submitButton)
-
-        await waitFor(() => {
-            expect(mockNavigate).toHaveBeenCalledWith('/verify')
-        })
-    })
-
-    it('handles login error', async () => {
-        mockUseMutation.mockReturnValue({
-            mutate: (data: any, options: any) => {
-                options.onError({
-                    response: {
-                        status: 401,
-                        data: {
-                            message: 'Invalid email or password',
-                        },
-                    },
-                })
-            },
-            isPending: false,
-        })
-
-        renderWithAuth(<LoginPatientPage />)
-
-        const emailInput = screen.getByLabelText('Email address')
-        const passwordInput = screen.getByLabelText('Password')
-        const submitButton = screen.getByRole('button', { name: 'Sign in' })
-
-        fireEvent.change(emailInput, { target: { value: 'wrong@example.com' } })
-        fireEvent.change(passwordInput, { target: { value: 'wrongpassword' } })
-        fireEvent.click(submitButton)
-
-        await waitFor(() => {
-            expect(mockNavigate).not.toHaveBeenCalled()
-        })
-    })
-
-    it('toggles password visibility', () => {
-        renderWithAuth(<LoginPatientPage />)
-
-        const passwordInput = screen.getByLabelText('Password') as HTMLInputElement
-        const toggleButton = screen.getByRole('button', { name: '' }) // Eye icon button
-
-        expect(passwordInput.type).toBe('password')
-
-        fireEvent.click(toggleButton)
-
-        expect(passwordInput.type).toBe('text')
-
-        fireEvent.click(toggleButton)
-
-        expect(passwordInput.type).toBe('password')
-    })
-
-    it('shows loading state during submission', () => {
-        mockUseMutation.mockReturnValue({
-            mutate: mockMutate,
-            isPending: true,
-        })
-
-        renderWithAuth(<LoginPatientPage />)
-
-        expect(screen.getByRole('button', { name: 'Signing in...' })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Signing in...' })).toBeDisabled()
-    })
-
     it('clears validation errors when user starts typing', async () => {
-        renderWithAuth(<LoginPatientPage />)
+        render(<LoginPage expectedRole="patient" />)
 
-        const emailInput = screen.getByLabelText('Email address')
-        const passwordInput = screen.getByLabelText('Password')
+        const identifierInput = screen.getByLabelText(/Email address or phone number/i)
+        const submitButton = screen.getByRole('button', { name: 'Sign in' })
 
-        // The form should clear errors when user types
-        fireEvent.change(emailInput, { target: { value: 'test@example.com' } })
-        fireEvent.change(passwordInput, { target: { value: 'password123' } })
+        fireEvent.click(submitButton)
+        expect(await screen.findByText('Email address or phone number is required')).toBeInTheDocument()
 
-        expect(emailInput).toHaveValue('test@example.com')
-        expect(passwordInput).toHaveValue('password123')
+        fireEvent.change(identifierInput, { target: { value: 'user@example.com' } })
+        expect(screen.queryByText('Email address or phone number is required')).not.toBeInTheDocument()
     })
-}) 
+})

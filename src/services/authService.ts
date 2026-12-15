@@ -169,6 +169,32 @@ export interface OAuthLoginResponse {
     };
 }
 
+export interface CreateHandoffRequest {
+    target_role?: 'patient' | 'provider';
+    redirect_to?: string;
+}
+
+export interface CreateHandoffResponse {
+    success: boolean;
+    data: {
+        code: string;
+        target_role: 'patient' | 'provider';
+        redirect_to?: string;
+        expires_in: number;
+        expires_at: string;
+    };
+}
+
+export interface ExchangeHandoffRequest {
+    code: string;
+}
+
+export interface RedirectWithHandoffOptions {
+    targetRole?: 'patient' | 'provider';
+    redirectTo?: string;
+    replace?: boolean;
+}
+
 export interface AuthError {
     message: string;
     errors?: Record<string, string[]>;
@@ -362,6 +388,49 @@ export const oauthLogin = async (data: OAuthLoginRequest): Promise<OAuthLoginRes
     }
 };
 
+export const createHandoffToken = async (
+    data: CreateHandoffRequest = {}
+): Promise<CreateHandoffResponse> => {
+    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.CREATE_HANDOFF, data);
+    return response.data;
+};
+
+export const exchangeHandoffToken = async (
+    data: ExchangeHandoffRequest
+): Promise<LoginResponse> => {
+    const response = await apiClient.post(API_ENDPOINTS.COMMON.AUTH.EXCHANGE_HANDOFF, data);
+    return response.data;
+};
+
+export const redirectWithHandoff = async (
+    targetUrl: string,
+    options: RedirectWithHandoffOptions = {}
+): Promise<string> => {
+    const created = await createHandoffToken({
+        target_role: options.targetRole,
+        redirect_to: options.redirectTo,
+    });
+
+    const code = created?.data?.code?.trim();
+    if (!code) {
+        throw new Error('Handoff code was not returned by the server.');
+    }
+
+    const base = typeof window !== 'undefined' ? window.location.origin : 'https://resqhealth.africa';
+    const resolvedUrl = new URL(targetUrl, base);
+    resolvedUrl.searchParams.set('handoff', code);
+
+    if (typeof window !== 'undefined') {
+        if (options.replace) {
+            window.location.replace(resolvedUrl.toString());
+        } else {
+            window.location.assign(resolvedUrl.toString());
+        }
+    }
+
+    return resolvedUrl.toString();
+};
+
 // New function to get user profile
 export const getUserProfile = async (): Promise<any> => {
     try {
@@ -476,6 +545,30 @@ export const useLogin = () => {
                 errorMessage = error.message;
             }
 
+            toast.error(errorMessage);
+        },
+    });
+};
+
+export const useExchangeHandoffToken = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: exchangeHandoffToken,
+        onSuccess: (data) => {
+            if (data.data?.token) {
+                localStorage.setItem('authToken', data.data.token);
+                localStorage.setItem('user', JSON.stringify(data.data));
+            }
+
+            queryClient.invalidateQueries({ queryKey: ['user'] });
+        },
+        onError: (error: any) => {
+            console.error('Handoff exchange mutation error:', error);
+            const errorMessage =
+                error?.response?.data?.message ||
+                error?.message ||
+                'Sign-in handoff link is invalid or expired.';
             toast.error(errorMessage);
         },
     });
