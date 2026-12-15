@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import googleLogo from '/icons/googleicon.png';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
-import { useLogin, useOAuthLogin } from '../services/authService';
+import { useLogin, useOAuthLogin, useExchangeHandoffToken } from '../services/authService';
 import { useAuth } from '../contexts/AuthContext';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
 import toast from 'react-hot-toast';
 import { SEO } from '../components/SEO';
 
-export const LoginPage: React.FC = () => {
+interface LoginPageProps {
+  expectedRole?: 'patient' | 'provider';
+}
+
+export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
@@ -19,9 +23,18 @@ export const LoginPage: React.FC = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, logout } = useAuth();
   const loginMutation = useLogin();
   const oauthLoginMutation = useOAuthLogin();
+  const handoffExchangeMutation = useExchangeHandoffToken();
+  const exchangedCodeRef = useRef<string | null>(null);
+
+  const isProviderPortal = expectedRole === 'provider';
+  const canonicalPath = isProviderPortal
+    ? '/sign-in/provider'
+    : expectedRole === 'patient'
+      ? '/sign-in'
+      : '/login';
 
   const handleSuccessfulAuth = (authData: any) => {
     const token = authData?.data?.token;
@@ -50,6 +63,20 @@ export const LoginPage: React.FC = () => {
       userType === 'provider' ||
       userType === 'clinician';
 
+    if (expectedRole === 'provider' && !isProvider) {
+      logout();
+      toast.error('Please use the Patient sign-in flow for patient accounts.');
+      navigate('/sign-in', { replace: true });
+      return;
+    }
+
+    if (expectedRole === 'patient' && isProvider) {
+      logout();
+      toast.error('Please use the Provider sign-in flow for provider accounts.');
+      navigate('/sign-in/provider', { replace: true });
+      return;
+    }
+
     // Handle unverified emails
     if (userData.email_verified === false) {
       navigate(isProvider ? '/providers/verify' : '/verify', { replace: true });
@@ -58,6 +85,12 @@ export const LoginPage: React.FC = () => {
 
     if (userData.phone_verified !== true || !userData.phone_number) {
       navigate('/verify-phone', { replace: true });
+      return;
+    }
+
+    const redirectTo = authData?.data?.redirect_to;
+    if (typeof redirectTo === 'string' && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+      navigate(redirectTo, { replace: true });
       return;
     }
 
@@ -190,25 +223,68 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const isPending = loginMutation.isPending || oauthLoginMutation.isPending;
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const handoffCode = (params.get('handoff') || params.get('code') || '').trim();
+    if (!handoffCode) {
+      if (params.get('auth') === 'google') {
+        params.delete('auth');
+        const cleanSearch = params.toString();
+        window.history.replaceState({}, '', `${location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${location.hash}`);
+        setTimeout(() => {
+          document.getElementById('google-signin-btn')?.focus();
+          toast('Click "Continue with Google" to complete your sign-in.');
+        }, 120);
+      }
+      return;
+    }
+    if (exchangedCodeRef.current === handoffCode) {
+      return;
+    }
+
+    exchangedCodeRef.current = handoffCode;
+    params.delete('handoff');
+    params.delete('code');
+    const cleanSearch = params.toString();
+    const cleanUrl = `${location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    handoffExchangeMutation.mutate(
+      { code: handoffCode },
+      {
+        onSuccess: (data) => {
+          handleSuccessfulAuth(data);
+        },
+        onError: () => {
+          // Toast error is handled by useExchangeHandoffToken
+        },
+      }
+    );
+  }, [location.search, location.pathname, location.hash]);
+
+  const isPending =
+    loginMutation.isPending ||
+    oauthLoginMutation.isPending ||
+    handoffExchangeMutation.isPending;
 
   return (
     <div className="min-h-[calc(100vh-theme(spacing.16))] flex flex-col items-center justify-between bg-white px-4">
       <SEO
-        title="Sign In"
+        title={isProviderPortal ? 'Provider Sign In' : 'Sign In'}
         description="Sign in to your ResQ Health account to access diagnostic test bookings, medical imaging results, and healthcare provider tools."
-        canonicalPath="/login"
+        canonicalPath={canonicalPath}
       />
       <div className="flex-1 w-full max-w-[480px] flex flex-col justify-center py-10 sm:py-14">
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="font-bold text-[28px] sm:text-[32px] text-[#06202E] leading-tight">
-            Sign in to your account
+            {isProviderPortal ? 'Sign in to your provider account' : 'Sign in to your account'}
           </h1>
         </div>
 
         {/* Google OAuth Button */}
         <button
+          id="google-signin-btn"
           type="button"
           onClick={handleGoogleLogin}
           disabled={isPending}

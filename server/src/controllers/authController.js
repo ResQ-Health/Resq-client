@@ -24,6 +24,7 @@ try {
 
 const admin = require('firebase-admin');
 const PasswordResetToken = require('../models/PasswordResetToken');
+const AuthHandoffToken = require('../models/AuthHandoffToken');
 const { sendPasswordResetEmail, sendOTPEmail, generateOTP } = require('../config/email');
 const { getFrontendUrl } = require('../config/frontendUrl');
 const { sendWhatsAppOTP } = require('../config/reawap');
@@ -1046,6 +1047,216 @@ const loginUser = async (req, res) => {
 // @access  Public
 const loginProvider = async (req, res) => {
     return loginUser(req, res);
+};
+
+// @desc    Create a short-lived single-use handoff code for cross-portal/route sign-in
+// @route   POST /api/v1/auth/handoff/create
+// @access  Private
+const createHandoffToken = async (req, res) => {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Please sign in.'
+            });
+        }
+
+        const rawRole = String(req.body?.target_role || req.body?.role || '').trim().toLowerCase();
+        const isProviderUser =
+            req.user?.user_type === 'DiagnosticProvider' ||
+            req.user?.user_type === 'Clinician' ||
+            String(req.user?.user_type || '').toLowerCase() === 'provider';
+
+        const targetRole =
+            rawRole === 'provider' || rawRole === 'patient'
+                ? rawRole
+                : (isProviderUser ? 'provider' : 'patient');
+
+        const rawRedirect = String(req.body?.redirect_to || req.body?.redirectTo || '').trim();
+        const safeRedirect =
+            rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+                ? rawRedirect
+                : '';
+
+        const ttlSeconds = 120;
+        const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+        const code = nanoid(48);
+
+        const payload = {
+            code,
+            user_id: userId,
+            target_role: targetRole,
+            redirect_to: safeRedirect,
+            expires_at: expiresAt.toISOString()
+        };
+
+        try {
+            if (redisClient && redisClient.isReady) {
+                await redisClient.set(`auth:handoff:${code}`, JSON.stringify(payload), {
+                    EX: ttlSeconds
+                });
+            }
+        } catch (redisError) {
+            console.error('[Handoff Create] Redis set warning:', redisError.message || redisError);
+        }
+
+        await AuthHandoffToken.create({
+            code,
+            user_id: userId,
+            target_role: targetRole,
+            redirect_to: safeRedirect,
+            used: false,
+            expires_at: expiresAt
+        });
+
+        return res.status(201).json({
+            success: true,
+            data: {
+                code,
+                target_role: targetRole,
+                redirect_to: safeRedirect,
+                expires_in: ttlSeconds,
+                expires_at: expiresAt.toISOString()
+            }
+        });
+    } catch (error) {
+        console.error('[Handoff Create] Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to create handoff code.'
+        });
+    }
+};
+
+// @desc    Exchange a single-use handoff code for a fresh session token and user profile
+// @route   POST /api/v1/auth/handoff/exchange
+// @access  Public
+const exchangeHandoffToken = async (req, res) => {
+    try {
+        const code = String(req.body?.code || req.body?.handoff || '').trim();
+        if (!code) {
+            return res.status(400).json({
+                success: false,
+                message: 'Handoff code is required.'
+            });
+        }
+
+        let cachedPayload = null;
+        try {
+            if (redisClient && redisClient.isReady) {
+                const redisKey = `auth:handoff:${code}`;
+                const rawCached = typeof redisClient.getDel === 'function'
+                    ? await redisClient.getDel(redisKey)
+                    : await redisClient.get(redisKey);
+                if (rawCached && typeof redisClient.getDel !== 'function') {
+                    await redisClient.del(redisKey);
+                }
+                if (rawCached) {
+                    cachedPayload = JSON.parse(rawCached);
+                }
+            }
+        } catch (redisError) {
+            console.error('[Handoff Exchange] Redis consume warning:', redisError.message || redisError);
+        }
+
+        const now = new Date();
+        const consumedToken = await AuthHandoffToken.findOneAndUpdate(
+            {
+                code,
+                used: false,
+                expires_at: { $gt: now }
+            },
+            {
+                $set: {
+                    used: true,
+                    used_at: now
+                }
+            },
+            { new: false }
+        );
+
+        const cachedExpiresAt = cachedPayload?.expires_at ? new Date(cachedPayload.expires_at) : null;
+        const validCachedPayload =
+            cachedPayload &&
+            cachedPayload.user_id &&
+            cachedExpiresAt instanceof Date &&
+            !Number.isNaN(cachedExpiresAt.getTime()) &&
+            cachedExpiresAt > now
+                ? cachedPayload
+                : null;
+
+        const userId = consumedToken?.user_id || validCachedPayload?.user_id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid, expired, or already used handoff code.'
+            });
+        }
+
+        const user = await User.findOne({ id: userId }).select('-password').lean();
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found.'
+            });
+        }
+
+        const token = generateToken(user.id);
+        const isProvider = user.user_type === 'DiagnosticProvider' || user.user_type === 'Clinician';
+
+        const userData = {
+            id: user.id,
+            full_name: user.full_name,
+            email: user.email,
+            phone_number: user.phone_number,
+            user_type: user.user_type,
+            is_admin: user.is_admin,
+            email_verified: user.email_verified,
+            phone_verified: user.phone_verified,
+            created_at: user.created_at,
+            profile_picture: user.profile_picture || { url: '' }
+        };
+
+        if (isProvider) {
+            const provider = await Provider.findOne({ user_id: user.id });
+            if (provider) {
+                userData.provider = {
+                    id: provider.id,
+                    provider_name: provider.provider_name,
+                    work_email: provider.work_email,
+                    work_phone: provider.work_phone,
+                    services: provider.services,
+                    profile_complete: provider.profile_complete
+                };
+                userData.is_onboarding_complete = provider.profile_complete;
+                userData.profile_complete = provider.profile_complete;
+            } else {
+                userData.is_onboarding_complete = false;
+                userData.profile_complete = false;
+            }
+        } else {
+            const onboarding = computePatientOnboardingStatus(user);
+            userData.is_onboarding_complete = onboarding.is_onboarding_complete;
+            userData.onboarding_missing_sections = onboarding.missing_sections;
+        }
+
+        return res.json({
+            success: true,
+            data: {
+                ...userData,
+                target_role: consumedToken?.target_role || validCachedPayload?.target_role || (isProvider ? 'provider' : 'patient'),
+                redirect_to: consumedToken?.redirect_to || validCachedPayload?.redirect_to || '',
+                token
+            }
+        });
+    } catch (error) {
+        console.error('[Handoff Exchange] Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Unable to exchange handoff code.'
+        });
+    }
 };
 
 // @desc    Update user profile (all fields, including profile picture)
@@ -2471,6 +2682,8 @@ module.exports = {
     registerUser,
     loginUser,
     loginProvider,
+    createHandoffToken,
+    exchangeHandoffToken,
     verifyOTP,
     requestPhoneVerification,
     verifyPhoneVerification,

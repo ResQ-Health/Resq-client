@@ -3,7 +3,10 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { PublicRoute } from '../PublicRoute'
 import { BrowserRouter } from 'react-router-dom'
 
-const { mockPathname } = vi.hoisted(() => ({ mockPathname: { value: '/test' } }))
+const { mockPathname, mockSearch } = vi.hoisted(() => ({
+    mockPathname: { value: '/test' },
+    mockSearch: { value: '' },
+}))
 
 // Mock the auth context
 vi.mock('../../contexts/AuthContext', () => ({
@@ -15,7 +18,7 @@ vi.mock('react-router-dom', async () => {
     const actual = await vi.importActual('react-router-dom')
     return {
         ...actual,
-        useLocation: () => ({ pathname: mockPathname.value }),
+        useLocation: () => ({ pathname: mockPathname.value, search: mockSearch.value }),
         Navigate: ({ to }: { to: string }) => <div data-testid="navigate" data-to={to}>Navigate to {to}</div>,
     }
 })
@@ -36,6 +39,7 @@ describe('PublicRoute', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         mockPathname.value = '/test'
+        mockSearch.value = ''
     })
 
     it('should show loading spinner when auth is loading', () => {
@@ -119,6 +123,25 @@ describe('PublicRoute', () => {
         )
 
         expect(screen.getByText('Email OTP form')).toBeInTheDocument()
+        expect(screen.queryByTestId('navigate')).not.toBeInTheDocument()
+    })
+
+    it('allows authenticated users with a non-empty ?handoff= parameter to reach children', () => {
+        mockPathname.value = '/sign-in'
+        mockSearch.value = '?handoff=handoff-token-456'
+        mockUseAuth.mockReturnValue({
+            isAuthenticated: true,
+            loading: false,
+            user: { phone_verified: true, phone_number: '+2348012345678' },
+        })
+
+        renderWithRouter(
+            <PublicRoute>
+                <div>Login Content</div>
+            </PublicRoute>
+        )
+
+        expect(screen.getByText('Login Content')).toBeInTheDocument()
         expect(screen.queryByTestId('navigate')).not.toBeInTheDocument()
     })
 

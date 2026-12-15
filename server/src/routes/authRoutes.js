@@ -4,6 +4,7 @@ const router = express.Router();
 
 // Import controllers
 const authController = require('../controllers/authController');
+const handoffAuthController = require('../controllers/handoffAuthController');
 const { validateRegister, validateLogin, validateOtpVerification, validateResendOtp, validateOAuthLogin, validateForgotPassword, validateResetPassword } = require('../middleware/validation');
 const { protect, adminOnly, patientOnly, patientOrClinician } = require('../middleware/auth');
 const { upload, compressAndUpload } = require('../controllers/authController');
@@ -21,6 +22,8 @@ router.post('/register', validateRegister, authController.registerUser);
 router.post('/login', validateLogin, authController.loginUser);
 router.post('/provider/login', validateLogin, authController.loginProvider);
 router.post('/clinician/login', validateLogin, authController.loginProvider);
+router.post('/handoff/create', protect, authController.createHandoffToken);
+router.post('/handoff/exchange', authController.exchangeHandoffToken);
 router.post('/oauth/login', validateOAuthLogin, authController.socialOAuthLogin);
 router.post('/verify-otp', validateOtpVerification, authController.verifyOTP);
 router.post('/resend-otp', validateResendOtp, authController.resendOTP);
@@ -29,6 +32,13 @@ router.post('/phone-otp/verify', protect, authController.verifyPhoneVerification
 router.post('/forgot-password', validateForgotPassword, authController.forgotPassword);
 router.post('/reset-password', validateResetPassword, authController.resetPassword);
 router.post('/change-password', protect, patientOrClinician, authController.changePassword);
+
+// Landing page OTP & rate-limited login routes (handoff uses /handoff/create and /handoff/exchange above)
+router.post('/otp/send', handoffAuthController.sendPortalOtp);
+router.post('/otp/verify', handoffAuthController.verifyPortalOtp);
+router.post('/otp/complete-setup', handoffAuthController.completePortalSetup);
+router.post('/otp/reset-password', handoffAuthController.resetPortalPassword);
+router.post('/portal-login', handoffAuthController.portalPasswordLogin);
 
 // User Profile & Preferences
 // Get user profile with favorite providers (root route)

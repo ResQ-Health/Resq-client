@@ -20,8 +20,14 @@ export const PublicRoute: React.FC<PublicRouteProps> = ({
         return <LoadingSpinner />;
     }
 
-    // If user is authenticated, redirect to the specified route
+    // If user is authenticated, allow handoff redemption routes with a handoff code to reach their view
     if (isAuthenticated) {
+        const searchParams = new URLSearchParams(location.search);
+        const handoffCode = (searchParams.get('handoff') || searchParams.get('code'))?.trim();
+        if (handoffCode) {
+            return <>{children}</>;
+        }
+
         if (location.pathname === '/verify' && user?.email_verified !== true) {
             return <>{children}</>;
         }

@@ -87,15 +87,25 @@ function App() {
             <LoginPage />
           </PublicRoute>
         } />
+        <Route path="/sign-in" element={
+          <PublicRoute>
+            <LoginPage expectedRole="patient" />
+          </PublicRoute>
+        } />
+        <Route path="/sign-in/provider" element={
+          <PublicRoute>
+            <LoginPage expectedRole="provider" />
+          </PublicRoute>
+        } />
         <Route path="/verify-phone" element={
           <ProtectedRoute>
             <PhoneVerificationPage />
           </ProtectedRoute>
         } />
-        <Route path="/signin" element={<Navigate to="/login" replace />} />
-        <Route path="/sign-in-patient" element={<Navigate to="/login" replace />} />
-        <Route path="/Sign-in-Patient" element={<Navigate to="/login" replace />} />
-        <Route path="/providers/signin" element={<Navigate to="/login" replace />} />
+        <Route path="/signin" element={<Navigate to="/sign-in" replace />} />
+        <Route path="/sign-in-patient" element={<Navigate to="/sign-in" replace />} />
+        <Route path="/Sign-in-Patient" element={<Navigate to="/sign-in" replace />} />
+        <Route path="/providers/signin" element={<Navigate to="/sign-in/provider" replace />} />
 
         <Route path="/calendar" element={
           <ProtectedRoute>
