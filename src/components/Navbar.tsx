@@ -9,6 +9,7 @@ import { redirectWithHandoff, useGetUserProfile } from '../services/authService'
 
 import SignupChooser from './SignupChooser'
 import { DOCTOR_REFERRAL_URL } from '../config/api'
+import { getWebsiteSignInUrl } from '../config/logoutRedirect'
 
 function Navbar() {
   const location = useLocation();
@@ -136,7 +137,7 @@ function Navbar() {
       <div className="flex items-center space-x-2 sm:space-x-4">
         <span className="text-gray-700 text-xs sm:text-sm hidden sm:inline">Already have an account?</span>
         <Link
-          to="/login"
+          to={getWebsiteSignInUrl() || '/login'}
           className="px-3 sm:px-5 py-1.5 sm:py-2 border border-gray-300 rounded-[6px] text-[#06202E] hover:bg-gray-50 transition-colors font-medium text-xs sm:text-sm whitespace-nowrap"
         >
           Login

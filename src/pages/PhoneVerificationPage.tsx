@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { redirectToSignIn } from '../config/logoutRedirect';
 import { FiCheckCircle, FiLogOut, FiShield } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -103,7 +104,7 @@ const PhoneVerificationPage: React.FC = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    redirectToSignIn(navigate);
   };
 
   return (

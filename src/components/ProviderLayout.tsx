@@ -6,6 +6,7 @@ import { TbReport, TbTruckDelivery } from 'react-icons/tb';
 import { IoNotificationsOutline } from 'react-icons/io5';
 import { FiLogOut, FiMenu, FiSearch, FiX } from 'react-icons/fi';
 import { useAuth } from '../contexts/AuthContext';
+import { redirectToSignIn } from '../config/logoutRedirect';
 import { useProviderSearch } from '../contexts/ProviderSearchContext';
 import { usePendingAppointments } from '../services/providerService';
 import logo from '/icons/Logomark (1).png'
@@ -150,7 +151,7 @@ const ProviderLayout: React.FC = () => {
               title={isCollapsed ? 'Logout' : ''}
               onClick={() => {
                 logout();
-                navigate('/login', { replace: true });
+                redirectToSignIn(navigate);
               }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}
             >

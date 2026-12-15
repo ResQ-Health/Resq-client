@@ -12,6 +12,7 @@ import { usePatientProfile } from '../../services/userService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDeleteAccount } from '../../services/authService';
 import { useNavigate } from 'react-router-dom';
+import { redirectToSignIn } from '../../config/logoutRedirect';
 import NotificationSettingsModal from '../../components/patient/NotificationSettingsModal';
 import AccountSettingsModal from '../../components/patient/AccountSettingsModal';
 import { toast } from 'react-hot-toast';
@@ -40,7 +41,7 @@ export default function SettingsPage() {
 
     const handleLogout = () => {
         logout();
-        navigate('/login', { replace: true });
+        redirectToSignIn(navigate);
     };
 
     const handleCloseAccount = () => {

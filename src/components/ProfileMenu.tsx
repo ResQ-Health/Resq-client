@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { redirectToSignIn } from '../config/logoutRedirect';
 import { FaUser, FaSignOutAlt, FaCog, FaHeart, FaHistory } from 'react-icons/fa';
 import { IoClose } from 'react-icons/io5';
 
@@ -51,7 +52,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ isOpen, onClose }) => 
     const handleLogout = () => {
         logout();
         onClose();
-        navigate('/login', { replace: true });
+        redirectToSignIn(navigate);
     };
 
     const getUserInitials = () => {
@@ -192,4 +193,4 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ isOpen, onClose }) => 
             </div>
         </>
     );
-}; 
+};
