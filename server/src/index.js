@@ -93,6 +93,7 @@ const allowedOrigins = [
   "https://www.resqhealth.africa",
   "https://ref.resqhealth.africa",       // For Clinician portal
   "https://resq-client.vercel.app",      // Keep for fallback/staging
+  "https://resq-website-dusky.vercel.app",
   "https://resq-health-referral-system.vercel.app",
   "http://localhost:5173",               // Local dev
   "http://localhost:5174",
@@ -105,6 +106,8 @@ const allowedOrigins = [
 const allowedOriginPatterns = [
   // ResQ subdomains (e.g. staging.resqhealth.africa)
   /^https:\/\/([a-z0-9-]+\.)?resqhealth\.africa$/,
+  // Vercel deployments for ResQ website (landing & sign-in)
+  /^https:\/\/resq-website(?:-[a-z0-9-]+)?\.vercel\.app$/,
   // Vercel preview / branch deployments for ResQ client
   /^https:\/\/resq-client(?:-[a-z0-9-]+)?-kelvinomohs-projects\.vercel\.app$/,
   /^https:\/\/resq-client-git-[a-z0-9-]+\.vercel\.app$/,
