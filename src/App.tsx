@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import PatientLayout from './components/PatientLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PublicRoute } from './components/PublicRoute'
+import { SignInEntry } from './components/SignInEntry'
 import { OnboardingRoute } from './components/OnboardingRoute'
 import ProviderLayout from './components/ProviderLayout'
 import { ProviderSearchProvider } from './contexts/ProviderSearchContext'
@@ -68,13 +69,14 @@ function App() {
         <Route path="/provider/settings" element={<ProviderSettingsPage />} />
       </Route>
 
+      <Route path="/" element={
+        <PublicRoute>
+          <SignInEntry />
+        </PublicRoute>
+      } />
+
       <Route element={<Layout />}>
-        {/* Public Landing & Onboarding */}
-        <Route path="/" element={
-          <PublicRoute>
-            <OnboardingPage />
-          </PublicRoute>
-        } />
+        {/* Public Onboarding */}
         <Route path="/onboardingPatient" element={
           <PublicRoute>
             <OnboardingPage />

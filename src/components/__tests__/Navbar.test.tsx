@@ -66,6 +66,18 @@ describe('Navbar doctor referral handoff behavior', () => {
     expect(mockRedirectWithHandoff).not.toHaveBeenCalled()
   })
 
+  it('links the marketplace login to the new website sign-in', () => {
+    vi.stubEnv('VITE_RESQ_WEBSITE_URL', 'https://website.example.com')
+    try {
+      renderNavbar('/search')
+      expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute(
+        'href', 'https://website.example.com/sign-in/',
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('renders the profile button instead of SignupChooser when isAuthenticated is true', () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,

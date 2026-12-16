@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     HiOutlineLocationMarker,
     HiOutlineCalendar,
@@ -243,6 +243,25 @@ const CATEGORY_TABS = [
     },
 ];
 
+const FINDER_CATEGORIES: Record<string, string> = {
+    mri: 'MRI',
+    'ct scan': 'CT',
+    ultrasound: 'Ultrasound',
+    'x-ray': 'X-Ray',
+    'lab test': 'Tests',
+};
+
+const BODY_PART_ALIASES: Record<string, RegExp> = {
+    'head and brain': /\b(brain|head|cranial|cranium|skull|cerebral)\b/,
+    'hand and wrist': /\b(hand|wrist)\b/,
+    'foot and ankle': /\b(foot|ankle)\b/,
+    neck: /\b(neck|cervical)\b/,
+    spine: /\b(spine|spinal|cervical|lumbar|thoracic)\b/,
+    chest: /\b(chest|thorax|thoracic)\b/,
+    abdomen: /\b(abdomen|abdominal)\b/,
+    pelvis: /\b(pelvis|pelvic)\b/,
+};
+
 export const getServiceModalityBadge = (service: MedicalService) => {
     const name = (service.name || '').toUpperCase();
     const mod = (service.modality || '').toUpperCase();
@@ -334,23 +353,29 @@ function getPageNumbers(current: number, total: number): (number | string)[] {
 
 export default function SearchPage() {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const { user } = useAuth();
+    const finderService = searchParams.get('service')?.trim().toLowerCase() || '';
 
     // Data fetching
     const { data: services = [], isLoading: isServicesLoading } = useAllServices();
     const { data: providersData } = useAllProviders();
 
     // Filter states
-    const [selectedLocation, setSelectedLocation] = useState('all');
+    const [selectedLocation, setSelectedLocation] = useState(() => searchParams.get('location')?.trim() || 'all');
     const [selectedPriceRange, setSelectedPriceRange] = useState('all');
     const [selectedRating, setSelectedRating] = useState('all');
     const [selectedProvider, setSelectedProvider] = useState('all');
     const [selectedAvailability, setSelectedAvailability] = useState('any');
     const [selectedSort, setSelectedSort] = useState('recommended');
-    const [searchTerm, setSearchTerm] = useState('');
+    const [searchTerm, setSearchTerm] = useState(() =>
+        finderService === 'health screening' ? 'Health screening' : searchParams.get('body')?.trim() || ''
+    );
 
     // Active Category Tab
-    const [activeCategoryTab, setActiveCategoryTab] = useState<string>('all');
+    const [activeCategoryTab, setActiveCategoryTab] = useState<string>(() =>
+        Object.prototype.hasOwnProperty.call(FINDER_CATEGORIES, finderService) ? FINDER_CATEGORIES[finderService] : 'all'
+    );
 
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
@@ -479,7 +504,10 @@ export default function SearchPage() {
                     center.location,
                 ].join(' ').toLowerCase();
 
-                const matches = queryWords.every(word => searchableText.includes(word));
+                const bodyPartAlias = BODY_PART_ALIASES[searchTerm.trim().toLowerCase()];
+                const matches = bodyPartAlias instanceof RegExp
+                    ? bodyPartAlias.test([service.name, service.body_part, service.description].join(' ').toLowerCase())
+                    : queryWords.every(word => searchableText.includes(word));
                 if (!matches) return false;
             }
 
@@ -497,8 +525,8 @@ export default function SearchPage() {
                         center.location.toLowerCase().includes('victoria');
                     if (!inVI) return false;
                 } else {
-                    const inCity = center.city.toLowerCase().includes(loc) ||
-                        center.location.toLowerCase().includes(loc);
+                    const address = [center.city, center.state, center.location].join(' ').toLowerCase();
+                    const inCity = loc.split(/[\s,]+/).filter(Boolean).every(word => address.includes(word));
                     if (!inCity) return false;
                 }
             }
@@ -728,7 +756,7 @@ export default function SearchPage() {
                                     </label>
                                     <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-gray-800">
                                         <span className="truncate">
-                                            {LOCATION_OPTIONS.find(o => o.value === selectedLocation)?.label || 'All Locations'}
+                                            {LOCATION_OPTIONS.find(o => o.value === selectedLocation)?.label || selectedLocation}
                                         </span>
                                         <IoChevronDown className="w-3.5 h-3.5 text-gray-400 ml-1 shrink-0" />
                                     </div>
@@ -1057,7 +1085,7 @@ export default function SearchPage() {
 
                             {selectedLocation !== 'all' && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#06202E]/5 text-[#06202E] border border-[#06202E]/20 font-medium">
-                                    {LOCATION_OPTIONS.find(o => o.value === selectedLocation)?.label}
+                                    {LOCATION_OPTIONS.find(o => o.value === selectedLocation)?.label || selectedLocation}
                                     <button
                                         type="button"
                                         onClick={() => setSelectedLocation('all')}
