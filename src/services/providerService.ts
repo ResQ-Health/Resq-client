@@ -152,8 +152,16 @@ export interface ProvidersAllResponse {
 }
 
 export const fetchAllProviders = async (): Promise<ProvidersAllResponse> => {
-    const response = await apiClient.get(API_ENDPOINTS.PATIENT.PROVIDERS.GET_ALL);
-    return response.data as ProvidersAllResponse;
+    const first = await apiClient.get<ProvidersAllResponse>(API_ENDPOINTS.PATIENT.PROVIDERS.GET_ALL);
+    const result = first.data;
+    const providers = [...result.data];
+    for (let page = 2; page <= result.pagination.pages; page++) {
+        const response = await apiClient.get<ProvidersAllResponse>(API_ENDPOINTS.PATIENT.PROVIDERS.GET_ALL, {
+            params: { page, limit: result.pagination.limit },
+        });
+        providers.push(...response.data.data);
+    }
+    return { ...result, count: providers.length, data: providers };
 };
 
 export const useAllProviders = () => {

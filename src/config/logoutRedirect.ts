@@ -1,13 +1,13 @@
 import type { NavigateFunction } from 'react-router-dom';
 
-export function getWebsiteSignInUrl() {
+function getWebsiteUrl(path: string) {
     const websiteUrl = import.meta.env.VITE_RESQ_WEBSITE_URL?.trim()
         || (import.meta.env.MODE === 'development' ? 'http://localhost:5173' : '');
 
     if (!websiteUrl) return null;
 
     try {
-        const url = new URL('/sign-in/', new URL(websiteUrl).origin);
+        const url = new URL(path, new URL(websiteUrl).origin);
         if (url.origin === window.location.origin) return null;
         if (url.protocol === 'https:') return url.href;
         if (import.meta.env.DEV && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) {
@@ -18,6 +18,14 @@ export function getWebsiteSignInUrl() {
     }
 
     return null;
+}
+
+export function getWebsiteSignInUrl() {
+    return getWebsiteUrl('/sign-in/');
+}
+
+export function getWebsiteHomeUrl() {
+    return getWebsiteUrl('/') ?? 'https://resq-website-dusky.vercel.app/';
 }
 
 export function redirectToSignIn(navigate: NavigateFunction) {

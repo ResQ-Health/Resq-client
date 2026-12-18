@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     HiOutlineLocationMarker,
     HiOutlineCalendar,
@@ -28,107 +28,14 @@ import {
     TbScan,
     TbWaveSine,
 } from 'react-icons/tb';
-import { useAllServices, MedicalService } from '../../services/userService';
+import { MedicalService } from '../../services/userService';
 import { useAllProviders } from '../../services/providerService';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { SEO } from '../../components/SEO';
+import ProviderPage from './ProviderPage';
 
 // Curated default diagnostic centers in Lagos for rich marketplace simulation
-const DEFAULT_CENTERS = [
-    {
-        id: 'wrjz4fT6KX',
-        name: 'ABC Diagnostics',
-        city: 'Ikeja',
-        state: 'Lagos',
-        rating: 4.8,
-        reviewsCount: 128,
-        street: '24 Medical Center Way, Ikeja',
-        availableToday: true,
-    },
-    {
-        id: 'TOTALCARE_001',
-        name: 'Totalcare Diagnostic',
-        city: 'Gbagada',
-        state: 'Lagos',
-        rating: 4.8,
-        reviewsCount: 94,
-        street: '18 Gbagada Expressway, Gbagada, Lagos',
-        availableToday: true,
-    },
-    {
-        id: 'ABC_GBAGADA',
-        name: 'ABC Diagnostics (Gbagada Center)',
-        city: 'Gbagada',
-        state: 'Lagos',
-        rating: 4.9,
-        reviewsCount: 82,
-        street: 'Phase 2 Commercial Corridor, Gbagada, Lagos',
-        availableToday: true,
-    },
-    {
-        id: 'PHOEBE_001',
-        name: 'Phoebe Medical Center',
-        city: 'Victoria Island',
-        state: 'Lagos',
-        rating: 4.7,
-        reviewsCount: 112,
-        street: '12 Adeola Odeku St, Victoria Island',
-        availableToday: true,
-    },
-    {
-        id: 'LIFECARE_001',
-        name: 'Lifecare Diagnostic Centre',
-        city: 'Yaba',
-        state: 'Lagos',
-        rating: 4.6,
-        reviewsCount: 68,
-        street: 'Commercial Avenue, Sabo Yaba',
-        availableToday: true,
-    },
-    {
-        id: 'MEDIVIEW_001',
-        name: 'Mediview Hospital',
-        city: 'Lekki',
-        state: 'Lagos',
-        rating: 4.9,
-        reviewsCount: 125,
-        street: 'Admiralty Way, Lekki Phase 1',
-        availableToday: true,
-    },
-    {
-        id: 'PRIME_001',
-        name: 'Prime Diagnostic Center',
-        city: 'Surulere',
-        state: 'Lagos',
-        rating: 4.7,
-        reviewsCount: 76,
-        street: '52 Bode Thomas, Surulere',
-        availableToday: true,
-    },
-    {
-        id: 'LAGOON_001',
-        name: 'Lagoon Hospitals',
-        city: 'Apapa',
-        state: 'Lagos',
-        rating: 4.5,
-        reviewsCount: 88,
-        street: 'Marine Road, Apapa',
-        availableToday: false,
-    },
-    {
-        id: 'TOTALCARE_GBAGADA_2',
-        name: 'Totalcare Health Diagnostic Annex',
-        city: 'Gbagada',
-        state: 'Lagos',
-        rating: 4.7,
-        reviewsCount: 61,
-        street: 'Diya Street, Gbagada, Lagos',
-        availableToday: true,
-    },
-];
-
-// Available filter options
 const LOCATION_OPTIONS = [
     { label: 'All Locations', value: 'all' },
     { label: 'Lagos, Nigeria', value: 'lagos' },
@@ -157,24 +64,11 @@ const RATING_OPTIONS = [
     { label: '★ 4.0 & above', value: '4.0' },
 ];
 
-const PROVIDER_OPTIONS = [
-    { label: 'All Providers', value: 'all' },
-    { label: 'ABC Diagnostics', value: 'abc' },
-    { label: 'Phoebe Medical Center', value: 'phoebe' },
-    { label: 'Lifecare Diagnostic Centre', value: 'lifecare' },
-    { label: 'Mediview Hospital', value: 'mediview' },
-    { label: 'Prime Diagnostic Center', value: 'prime' },
-    { label: 'Reddington Hospital', value: 'reddington' },
-    { label: 'Lagoon Hospitals', value: 'lagoon' },
-    { label: 'St. Claire Imaging', value: 'st_claire' },
-    { label: 'Totalcare Diagnostic', value: 'totalcare' },
-];
-
 const AVAILABILITY_OPTIONS = [
-    { label: 'Any Availability', value: 'any' },
-    { label: 'Available Today', value: 'today' },
-    { label: 'Available Tomorrow', value: 'tomorrow' },
-    { label: 'This Week', value: 'this-week' },
+    { label: 'Any Opening Hours', value: 'any' },
+    { label: 'Open Today', value: 'today' },
+    { label: 'Open Tomorrow', value: 'tomorrow' },
+    { label: 'Open Within 7 Days', value: 'this-week' },
 ];
 
 const SORT_OPTIONS = [
@@ -252,14 +146,19 @@ const FINDER_CATEGORIES: Record<string, string> = {
 };
 
 const BODY_PART_ALIASES: Record<string, RegExp> = {
+    head: /\b(brain|head|cranial|cranium|skull|cerebral)\b/,
+    'brain / head': /\b(brain|head|cranial|cranium|skull|cerebral)\b/,
     'head and brain': /\b(brain|head|cranial|cranium|skull|cerebral)\b/,
     'hand and wrist': /\b(hand|wrist)\b/,
     'foot and ankle': /\b(foot|ankle)\b/,
     neck: /\b(neck|cervical)\b/,
+    'lower back': /\b(lumbar|lumbosacral|lower back)\b/,
     spine: /\b(spine|spinal|cervical|lumbar|thoracic)\b/,
     chest: /\b(chest|thorax|thoracic)\b/,
     abdomen: /\b(abdomen|abdominal)\b/,
     pelvis: /\b(pelvis|pelvic)\b/,
+    pregnancy: /\b(pregnancy|obstetric|fetal|foetal)\b/,
+    heart: /\b(heart|cardiac|echo|echocardiogram|echocardiography)\b/,
 };
 
 export const getServiceModalityBadge = (service: MedicalService) => {
@@ -333,7 +232,7 @@ interface EnrichedServiceItem {
         cityState: string;
         rating: number;
         reviews: number;
-        availableToday: boolean;
+        openDays: string[];
     };
 }
 
@@ -358,8 +257,7 @@ export default function SearchPage() {
     const finderService = searchParams.get('service')?.trim().toLowerCase() || '';
 
     // Data fetching
-    const { data: services = [], isLoading: isServicesLoading } = useAllServices();
-    const { data: providersData } = useAllProviders();
+    const { data: providersData, isLoading: isServicesLoading, isError } = useAllProviders();
 
     // Filter states
     const [selectedLocation, setSelectedLocation] = useState(() => searchParams.get('location')?.trim() || 'all');
@@ -384,30 +282,15 @@ export default function SearchPage() {
     // Dropdown open states
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
-    // Immediate navigation to provider booking page
-    const handleBookNow = (service: MedicalService, center: any) => {
-        const provId = service.provider_id || center.providerId || 'wrjz4fT6KX';
-        try {
-            localStorage.setItem(
-                'bookingDraft',
-                JSON.stringify({
-                    provider: { id: provId, business_name: center.providerName || 'ABC Diagnostics' },
-                    service: { id: service.id || service._id, name: service.name, price: service.price },
-                })
-            );
-        } catch { }
-        navigate(`/search/provider/${provId}`);
+    const [booking, setBooking] = useState<{ providerId: string; serviceId: string; onClose: () => void } | null>(null);
+    const handleBookNow = (service: MedicalService, center: EnrichedServiceItem['center']) => {
+        const serviceId = service.id || service._id;
+        if (serviceId) setBooking({ providerId: center.providerId, serviceId, onClose: () => setBooking(null) });
     };
 
     const toggleDropdown = (key: string) => {
         setOpenDropdown(openDropdown === key ? null : key);
     };
-
-    // Find ABC Diagnostics provider if registered in DB
-    const abcDiagnosticsProvider = useMemo(() => {
-        const providers = providersData?.data || [];
-        return providers.find(p => (p.provider_name || '').toLowerCase().includes('abc')) || providers[0] || null;
-    }, [providersData]);
 
     const formatNaira = (amount: number) => {
         return `₦${amount.toLocaleString()}`;
@@ -425,33 +308,33 @@ export default function SearchPage() {
         return service.body_part ? `Focus: ${service.body_part}` : 'Standard Diagnostic Procedure';
     };
 
-    // Associate realistic center information deterministically
-    const enrichedServices: EnrichedServiceItem[] = useMemo(() => {
-        return services.map((service, index) => {
-            const str = (service.name || '') + (service.id || service._id || index);
-            let hash = 0;
-            for (let i = 0; i < str.length; i++) {
-                hash = (hash << 5) - hash + str.charCodeAt(i);
-                hash |= 0;
-            }
-            const center = DEFAULT_CENTERS[Math.abs(hash) % DEFAULT_CENTERS.length];
+    const providerOptions = [
+        { label: 'All Providers', value: 'all' },
+        ...(providersData?.data ?? []).map(provider => ({ label: provider.provider_name, value: provider.id })),
+    ];
 
-            return {
-                service,
-                center: {
-                    providerName: center.name,
-                    location: center.street,
-                    city: center.city,
-                    state: center.state,
-                    cityState: `${center.city}, ${center.state}`,
-                    rating: center.rating,
-                    reviews: center.reviewsCount,
-                    availableToday: center.availableToday,
-                    providerId: abcDiagnosticsProvider?.id || 'wrjz4fT6KX',
-                },
+    const enrichedServices: EnrichedServiceItem[] = useMemo(() => {
+        return (providersData?.data ?? []).flatMap(provider => {
+            const city = provider.address?.city ?? '';
+            const state = provider.address?.state ?? '';
+            const center = {
+                providerName: provider.provider_name,
+                location: provider.address?.street ?? '',
+                city,
+                state,
+                cityState: [city, state].filter(Boolean).join(', '),
+                rating: provider.ratings?.average ?? 0,
+                reviews: provider.ratings?.count ?? 0,
+                openDays: (provider.working_hours as { isAvailable?: boolean; day?: string }[] | undefined)
+                    ?.filter(hours => hours.isAvailable && hours.day)
+                    .map(hours => hours.day!.toLowerCase()) ?? [],
+                providerId: provider.id,
             };
+            return ((provider.services ?? []) as MedicalService[])
+                .filter(service => service.provider_id === provider.id && service.is_available !== false)
+                .map(service => ({ service, center }));
         });
-    }, [services, abcDiagnosticsProvider]);
+    }, [providersData]);
 
     // Check if any filter is active
     const hasActiveFilters = useMemo(() => {
@@ -546,21 +429,15 @@ export default function SearchPage() {
                 if (!isNaN(minRating) && center.rating < minRating) return false;
             }
 
-            // 5. Provider filter
-            if (selectedProvider !== 'all') {
-                const prov = selectedProvider.toLowerCase();
-                const pName = center.providerName.toLowerCase();
-                if (prov === 'st_claire') {
-                    if (!pName.includes('claire')) return false;
-                } else if (!pName.includes(prov)) {
-                    return false;
-                }
-            }
+            if (selectedProvider !== 'all' && center.providerId !== selectedProvider) return false;
 
-            // 6. Availability filter
             if (selectedAvailability !== 'any') {
-                if (service.is_available === false) return false;
-                if (selectedAvailability === 'today' && !center.availableToday) return false;
+                const weekday = new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'Africa/Lagos' });
+                const day = selectedAvailability === 'tomorrow' ? new Date(Date.now() + 86_400_000) : new Date();
+                const isOpen = selectedAvailability === 'this-week'
+                    ? center.openDays.length > 0
+                    : center.openDays.includes(weekday.format(day).toLowerCase());
+                if (!isOpen) return false;
             }
 
             return true;
@@ -679,7 +556,7 @@ export default function SearchPage() {
                                 <span>Verified Providers</span>
                             </span>
                             <span className="text-xs font-medium text-gray-500 hidden md:inline">
-                                {services.length} Total Procedures
+                                {enrichedServices.length} Total Procedures
                             </span>
                         </div>
                     </div>
@@ -934,13 +811,13 @@ export default function SearchPage() {
                                         }`}
                                 >
                                     <FaHospital className={`w-3.5 h-3.5 ${selectedProvider !== 'all' ? 'text-[#06202E]' : 'text-gray-500'}`} />
-                                    <span>{PROVIDER_OPTIONS.find(o => o.value === selectedProvider)?.label || 'Provider'}</span>
+                                    <span>{providerOptions.find(o => o.value === selectedProvider)?.label || 'Provider'}</span>
                                     <IoChevronDown className="w-3 h-3 text-gray-400" />
                                 </button>
 
                                 {openDropdown === 'provider' && (
                                     <div className="absolute left-0 mt-1.5 w-60 bg-white rounded-xl shadow-lg border border-gray-100 py-1.5 z-50 max-h-72 overflow-y-auto">
-                                        {PROVIDER_OPTIONS.map(opt => (
+                                        {providerOptions.map(opt => (
                                             <button
                                                 key={opt.value}
                                                 type="button"
@@ -1124,7 +1001,7 @@ export default function SearchPage() {
 
                             {selectedProvider !== 'all' && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#06202E]/5 text-[#06202E] border border-[#06202E]/20 font-medium">
-                                    {PROVIDER_OPTIONS.find(o => o.value === selectedProvider)?.label}
+                                    {providerOptions.find(o => o.value === selectedProvider)?.label}
                                     <button
                                         type="button"
                                         onClick={() => setSelectedProvider('all')}
@@ -1159,6 +1036,8 @@ export default function SearchPage() {
                         <LoadingSpinner fullScreen={false} className="mx-auto" />
                         <p className="text-sm text-gray-500 mt-3 font-medium">Loading medical diagnostic services catalog...</p>
                     </div>
+                ) : isError ? (
+                    <p role="alert" className="py-24 text-center">We couldn?t load the diagnostic services catalogue.</p>
                 ) : isSearching || isCategoryFiltered || hasActiveFilters ? (
                     /* GRID VIEW (For Search Results, Category Tab Selection, OR Filtered Views) */
                     <div>
@@ -1244,7 +1123,7 @@ export default function SearchPage() {
                                                     <div className="mt-4 space-y-1.5">
                                                         <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
                                                             <FaHospital className="w-3.5 h-3.5 text-[#06202E] shrink-0" />
-                                                            <span className="truncate">{center.providerName}</span>
+                                                            <Link className="truncate hover:underline" to={`/search/provider/${center.providerId}`}>{center.providerName}</Link>
                                                         </div>
                                                         <div className="flex items-center gap-1.5 text-xs text-gray-500">
                                                             <HiOutlineLocationMarker className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -1264,6 +1143,7 @@ export default function SearchPage() {
                                                     </div>
                                                     <button
                                                         type="button"
+                                                        disabled={!service.id && !service._id}
                                                         onClick={() => handleBookNow(service, center)}
                                                         className="px-4 py-2 bg-[#06202E] hover:bg-[#0a2e42] active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition-all hover:gap-2 cursor-pointer"
                                                     >
@@ -1419,7 +1299,7 @@ export default function SearchPage() {
                                                         <div className="mt-4 space-y-1.5">
                                                             <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
                                                                 <FaHospital className="w-3.5 h-3.5 text-[#06202E] shrink-0" />
-                                                                <span className="truncate">{center.providerName}</span>
+                                                                <Link className="truncate hover:underline" to={`/search/provider/${center.providerId}`}>{center.providerName}</Link>
                                                             </div>
                                                             <div className="flex items-center gap-1.5 text-xs text-gray-500">
                                                                 <HiOutlineLocationMarker className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -1439,7 +1319,8 @@ export default function SearchPage() {
                                                         </div>
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleBookNow(service, center)}
+                                                            disabled={!service.id && !service._id}
+                                                        onClick={() => handleBookNow(service, center)}
                                                             className="px-4 py-2 bg-[#06202E] hover:bg-[#0a2e42] active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition-all hover:gap-2 cursor-pointer"
                                                         >
                                                             <span>Book now</span>
@@ -1472,6 +1353,7 @@ export default function SearchPage() {
                     </div>
                 )}
             </div>
+            {booking && <ProviderPage marketplaceBooking={booking} />}
         </div>
     );
 }

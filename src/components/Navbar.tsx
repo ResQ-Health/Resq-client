@@ -9,7 +9,7 @@ import { redirectWithHandoff, useGetUserProfile } from '../services/authService'
 
 import SignupChooser from './SignupChooser'
 import { DOCTOR_REFERRAL_URL } from '../config/api'
-import { getWebsiteSignInUrl } from '../config/logoutRedirect'
+import { getWebsiteHomeUrl, getWebsiteSignInUrl } from '../config/logoutRedirect'
 
 function Navbar() {
   const location = useLocation();
@@ -152,7 +152,7 @@ function Navbar() {
         <div className="flex justify-between items-center max-w-[1440px] mx-auto gap-2">
           {/* Left section - Logo */}
           <a
-            href="https://resqhealth.africa"
+            href={getWebsiteHomeUrl()}
             className="text-base sm:text-lg flex items-center gap-2 font-bold shrink-0 text-[#06202E] hover:opacity-90 transition-opacity"
           >
             <img src={logo} alt="RESQ" className="w-8 h-8 sm:w-10 sm:h-10" />

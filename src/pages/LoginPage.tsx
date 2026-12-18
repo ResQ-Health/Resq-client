@@ -9,6 +9,7 @@ import { signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
 import toast from 'react-hot-toast';
 import { SEO } from '../components/SEO';
+import { getWebsiteSignInUrl } from '../config/logoutRedirect';
 
 interface LoginPageProps {
   expectedRole?: 'patient' | 'provider';
@@ -289,6 +290,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
       handleSuccessfulAuth(handoffExchangeMutation.data);
     }
   }, [handoffExchangeMutation.isSuccess, handoffExchangeMutation.data]);
+
+  const params = new URLSearchParams(location.search);
+  const isHandoff = Boolean(
+    (params.get('handoff') || params.get('code') || '').trim() || exchangedCodeRef.current
+  );
+  if (isHandoff) {
+    const failed = handoffExchangeMutation.isError ||
+      (handoffExchangeMutation.isSuccess && !handoffExchangeMutation.data?.data?.token);
+    return (
+      <div className="grid min-h-[50vh] place-content-center gap-4 px-4 text-center">
+        <p role={failed ? 'alert' : 'status'}>
+          {failed ? 'Could not complete your sign-in. Please try again.' : 'Completing your sign-in?'}
+        </p>
+        {failed && <a className="underline" href={getWebsiteSignInUrl() ?? '/'}>Back to sign in</a>}
+      </div>
+    );
+  }
 
   const isPending =
     loginMutation.isPending ||

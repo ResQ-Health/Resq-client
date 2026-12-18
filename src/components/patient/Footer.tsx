@@ -1,4 +1,5 @@
 import logo from '/icons/Logomark (1).png'
+import { getWebsiteHomeUrl } from '../../config/logoutRedirect'
 
 const Footer = () => {
     return (
@@ -9,7 +10,7 @@ const Footer = () => {
                     {/* Left Half - Branding and Social Media */}
                     <div className="space-y-6">
                         {/* Logo Section */}
-                        <a href="https://resqhealth.africa" className="flex items-center gap-2 text-white hover:opacity-90 transition-opacity">
+                        <a href={getWebsiteHomeUrl()} className="flex items-center gap-2 text-white hover:opacity-90 transition-opacity">
                             <img src={logo} alt="RESQ" className="w-10 h-10 object-contain brightness-0 invert" />
                             <span className="text-xl font-bold">RESQ</span>
                         </a>
