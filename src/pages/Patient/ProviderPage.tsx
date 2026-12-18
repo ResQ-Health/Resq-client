@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAllProviders } from '../../services/providerService';
 import { createReview, likeReview, saveReview } from '../../services/providerService';
 import { useReportProvider } from '../../services/providerService';
@@ -26,8 +27,18 @@ const getPageNumbers = (current: number, total: number) => {
     return [1, '...', current - 1, current, current + 1, '...', total];
 };
 
-const ProviderPage = () => {
-    const { id } = useParams<{ id: string }>();
+interface MarketplaceBooking {
+    providerId: string;
+    serviceId: string;
+    onClose: () => void;
+}
+
+const ProviderPage = ({ marketplaceBooking }: { marketplaceBooking?: MarketplaceBooking }) => {
+    const { id: routeProviderId } = useParams<{ id: string }>();
+    const id = marketplaceBooking?.providerId ?? routeProviderId;
+    const bookingDialog = useRef<HTMLDialogElement>(null);
+    const [searchParams] = useSearchParams();
+    const requestedServiceId = marketplaceBooking?.serviceId ?? searchParams.get('serviceId');
     const navigate = useNavigate();
     const { user, isAuthenticated } = useAuth();
     const { data, isLoading, isError } = useAllProviders();
@@ -63,7 +74,8 @@ const ProviderPage = () => {
     const [reportAnonymous, setReportAnonymous] = useState(false);
     const [selectedRating, setSelectedRating] = useState(5);
     const [reviewText, setReviewText] = useState('');
-    const [showBookingModal, setShowBookingModal] = useState(false);
+    const [showBookingModal, setShowBookingModal] = useState(Boolean(marketplaceBooking));
+    const closeBooking = marketplaceBooking?.onClose ?? (() => setShowBookingModal(false));
     const [bookingSelectedService, setBookingSelectedService] = useState('');
     const [selectedDate, setSelectedDate] = useState<string>(() => {
         const d = new Date();
@@ -366,6 +378,18 @@ const ProviderPage = () => {
                 initialService = providerData.services[0] || '';
             }
 
+            const requestedService = providerFromApi?.services?.find(
+                (service: { id?: string; name: string; is_available?: boolean }) =>
+                    service.id === requestedServiceId && service.is_available !== false
+            );
+            if (requestedService) {
+                setBookingSelectedService(requestedService.name);
+                setSelectedService(requestedService.name);
+                return;
+            }
+
+            if (marketplaceBooking) return;
+
             // Restore from localStorage if available and matches this provider
             try {
                 const draftRaw = localStorage.getItem('bookingDraft');
@@ -427,7 +451,7 @@ const ProviderPage = () => {
                 console.error('Error parsing draft:', e);
             }
         }
-    }, [providerData, loading, id]);
+    }, [providerData, loading, id, providerFromApi, requestedServiceId, marketplaceBooking]);
 
     // Set initial favorite state when favorite status data loads
     useEffect(() => {
@@ -1241,6 +1265,329 @@ const ProviderPage = () => {
             url: `https://resqhealth.africa/search/provider/${id}`,
         };
     }, [providerData, id]);
+
+    useEffect(() => {
+        const dialog = bookingDialog.current;
+        if (dialog && !dialog.open) dialog.showModal();
+    }, [marketplaceBooking, loading, error]);
+
+    const bookingModal = showBookingModal && providerData ? (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 id="appointment-dialog-title" className="text-2xl font-bold text-gray-900">{providerData.name}</h2>
+                <button
+                    onClick={closeBooking}
+                    aria-label="Close appointment booking"
+                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="overflow-y-auto p-3 sm:p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* Calendar Section */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <h3 className="text-lg font-semibold text-gray-900">Select Date <span className="text-red-500">*</span></h3>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-4">Choose a date for your appointment</p>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-lg font-semibold text-gray-900">{monthLabel}</h3>
+                            <div className="flex space-x-2">
+                                <button
+                                    onClick={() => {
+                                        if (calendarMonth === 0) {
+                                            setCalendarMonth(11);
+                                            setCalendarYear((y) => y - 1);
+                                        } else {
+                                            setCalendarMonth((m) => m - 1);
+                                        }
+                                    }}
+                                    className="p-1 text-gray-400 hover:text-gray-600"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                    </svg>
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        if (calendarMonth === 11) {
+                                            setCalendarMonth(0);
+                                            setCalendarYear((y) => y + 1);
+                                        } else {
+                                            setCalendarMonth((m) => m + 1);
+                                        }
+                                    }}
+                                    className="p-1 text-gray-400 hover:text-gray-600"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Calendar Grid */}
+                        <div className="grid grid-cols-7 gap-1">
+                            {/* Day Headers */}
+                            {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((day) => (
+                                <div key={day} className="text-center text-sm font-medium text-gray-500 py-2">
+                                    {day}
+                                </div>
+                            ))}
+
+                            {/* Calendar Days */}
+                            {calendarCells.map((date, index) => {
+                                const isCurrentMonth = date.getMonth() === calendarMonth;
+                                const isToday = date.toDateString() === today.toDateString();
+                                const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                                const isPastDay = date < startOfToday;
+                                const y = date.getFullYear();
+                                const m = `${date.getMonth() + 1}`.padStart(2, '0');
+                                const d2 = `${date.getDate()}`.padStart(2, '0');
+                                const iso = `${y}-${m}-${d2}`;
+                                const isSelected = selectedDate === iso;
+                                const wh = getWHForDate(iso);
+                                const isWeekdayAvailable = !!wh?.isAvailable;
+                                const baseClasses = 'min-w-0 px-0.5 py-2 text-xs sm:p-2 sm:text-sm rounded-md transition-colors';
+                                let stateClasses = '';
+                                if (!isCurrentMonth) {
+                                    stateClasses = 'text-gray-400';
+                                } else if (isPastDay && !isToday) {
+                                    stateClasses = 'text-gray-300 bg-gray-50 cursor-not-allowed';
+                                } else if (isToday) {
+                                    stateClasses = 'bg-blue-100 text-blue-900 font-semibold';
+                                } else if (!isWeekdayAvailable) {
+                                    stateClasses = 'text-gray-300 bg-gray-50 cursor-not-allowed';
+                                } else if (isSelected) {
+                                    stateClasses = 'bg-gray-900 text-white';
+                                } else {
+                                    stateClasses = 'text-gray-900 hover:bg-gray-100';
+                                }
+                                return (
+                                    <button
+                                        key={`${iso}-${index}`}
+                                        onClick={() => {
+                                            if ((!isPastDay || isToday) && isWeekdayAvailable) {
+                                                setSelectedDate(iso);
+                                                setShowDateTimeError(false);
+
+                                                // Auto-select first available slot for the new date
+                                                const slots = slotsForDate(iso);
+                                                const firstAvailable = slots.find(time => !isPastForToday(iso, time));
+                                                if (firstAvailable) {
+                                                    setSelectedTime(firstAvailable);
+                                                } else {
+                                                    setSelectedTime('');
+                                                }
+                                            }
+                                        }}
+                                        disabled={(isPastDay && !isToday) || !isWeekdayAvailable}
+                                        className={`${baseClasses} ${stateClasses}`}
+                                    >
+                                        {date.getDate()}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Appointment Section */}
+                    <div>
+                        {/* Service Selection */}
+                        <div className="mb-6">
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Services</label>
+                            <select
+                                value={bookingSelectedService}
+                                onChange={(e) => setBookingSelectedService(e.target.value)}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            >
+                                {(!providerData?.services || providerData.services.length === 0) ? (
+                                    <option value="">No services available</option>
+                                ) : (
+                                    providerData.services.map((service: string, idx: number) => (
+                                        <option key={`${service}-${idx}`} value={service}>
+                                            {service}
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                            {bookingSelectedService && (
+                                <div className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>Duration: {getSelectedServiceDuration()} minutes</span>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Next Available */}
+                        <div>
+                            <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Time <span className="text-red-500">*</span></h3>
+                            <p className="text-xs text-gray-500 mb-4">Available time slots based on service duration and provider's working hours</p>
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Next available</h3>
+
+                            {/* Selected Day */}
+                            <div className="mb-6">
+                                <div className="flex items-center justify-between mb-3">
+                                    <h4 className="text-sm font-medium text-gray-900">{new Date(selectedDate).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h4>
+                                    {selectedDate === todayISO && (
+                                        <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">TODAY</span>
+                                    )}
+                                    {selectedDate === tomorrowISO && (
+                                        <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">TOMORROW</span>
+                                    )}
+                                </div>
+                                <div className="grid grid-cols-3 gap-3">
+                                    {slotsForDate(selectedDate).map((time, i) => {
+                                        const disabled = isPastForToday(selectedDate, time);
+                                        const isSelected = selectedTime && timeStringToMinutes(selectedTime) === timeStringToMinutes(time);
+                                        return (
+                                            <button
+                                                key={`${time}-${i}`}
+                                                onClick={() => {
+                                                    if (!disabled) {
+                                                        setSelectedTime(time);
+                                                        setShowDateTimeError(false);
+                                                    }
+                                                }}
+                                                disabled={disabled}
+                                                className={`px-3 py-2 text-sm rounded-full border transition-colors ${disabled
+                                                    ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                                                    : isSelected
+                                                        ? 'bg-[#06202E] text-white border-[#06202E]'
+                                                        : 'bg-white text-gray-700 border-gray-200 hover:border-blue-500 hover:text-blue-600'
+                                                    }`}
+                                            >
+                                                {time}
+                                            </button>
+                                        );
+                                    })}
+                                    {slotsForDate(selectedDate).length === 0 && (
+                                        <div className="col-span-3 text-sm text-gray-500 italic">No slots for this day.</div>
+                                    )}
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-col space-y-3 pt-6 mt-auto border-t border-gray-200">
+                    {/* Error Message */}
+                    {showDateTimeError && (!selectedDate || !selectedTime) && (
+                        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
+                            <div className="flex items-center space-x-2">
+                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                                </svg>
+                                <span>Please select both a date and time for your appointment before continuing.</span>
+                            </div>
+                        </div>
+                    )}
+                    <div className="flex justify-end space-x-3">
+                        <button
+                            onClick={() => {
+                                closeBooking();
+                                setShowDateTimeError(false);
+                            }}
+                            className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={() => {
+                                // Validate that both date and time are selected
+                                if (!selectedDate || !selectedTime) {
+                                    setShowDateTimeError(true);
+                                    toast.error('Please select both a date and time for your appointment');
+                                    return;
+                                }
+
+                                // Persist booking draft to localStorage
+                                try {
+                                    const svcFromApi = ((providerFromApi as any)?.services || []).find((s: any) => {
+                                        if (!s) return false;
+                                        const name = s?.name || String(s);
+                                        return name === bookingSelectedService;
+                                    });
+                                    const draft = {
+                                        provider: {
+                                            id,
+                                            name: providerData.name,
+                                            address: providerData.address,
+                                            image: providerData.image,
+                                        },
+                                        service: svcFromApi || { name: bookingSelectedService },
+                                        date: selectedDate,
+                                        time: selectedTime,
+                                    };
+                                    localStorage.setItem('bookingDraft', JSON.stringify(draft));
+                                } catch { }
+
+                                // Navigate to booking page with provider ID
+                                navigate(`/patient/booking/${id}`, {
+                                    state: {
+                                        provider: {
+                                            id,
+                                            name: providerData.name,
+                                            address: providerData.address,
+                                            image: providerData.image,
+                                        },
+                                        service: bookingSelectedService,
+                                        date: selectedDate,
+                                        time: selectedTime,
+                                    }
+                                });
+                                closeBooking();
+                                setShowDateTimeError(false);
+                            }}
+                            disabled={!selectedDate || !selectedTime}
+                            className={`px-4 py-2 rounded-md transition-colors ${!selectedDate || !selectedTime
+                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                : 'bg-gray-900 text-white hover:bg-gray-800'
+                                }`}
+                        >
+                            Book Appointment
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    ) : null;
+
+    if (marketplaceBooking) {
+        return createPortal(
+            <dialog
+                ref={bookingDialog}
+                aria-label="Book an appointment"
+                onCancel={(event) => {
+                    event.preventDefault();
+                    closeBooking();
+                }}
+                className="m-0 bg-transparent p-0 backdrop:bg-transparent"
+            >
+                {bookingModal ?? (
+                    <div className="fixed inset-0 flex items-center justify-center bg-black/50 p-4">
+                        <div className="rounded-lg bg-white p-6">
+                            <p role="status">{loading ? 'Loading appointments?' : 'Unable to load this provider.'}</p>
+                            <button type="button" className="mt-4 underline" onClick={closeBooking}>Close</button>
+                        </div>
+                    </div>
+                )}
+            </dialog>,
+            document.body,
+        );
+    }
 
     if (loading) {
         return <LoadingSpinner />;
@@ -2764,299 +3111,7 @@ const ProviderPage = () => {
                 </div>
             )}
 
-            {/* Booking Modal */}
-            {showBookingModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-                        {/* Modal Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                            <h2 className="text-2xl font-bold text-gray-900">{providerData.name}</h2>
-                            <button
-                                onClick={() => setShowBookingModal(false)}
-                                className="text-gray-400 hover:text-gray-600 transition-colors"
-                            >
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-
-                        {/* Modal Content */}
-                        <div className="overflow-y-auto p-3 sm:p-6">
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                                {/* Calendar Section */}
-                                <div>
-                                    <div className="flex items-center justify-between mb-2">
-                                        <h3 className="text-lg font-semibold text-gray-900">Select Date <span className="text-red-500">*</span></h3>
-                                    </div>
-                                    <p className="text-xs text-gray-500 mb-4">Choose a date for your appointment</p>
-                                    <div className="flex items-center justify-between mb-4">
-                                        <h3 className="text-lg font-semibold text-gray-900">{monthLabel}</h3>
-                                        <div className="flex space-x-2">
-                                            <button
-                                                onClick={() => {
-                                                    if (calendarMonth === 0) {
-                                                        setCalendarMonth(11);
-                                                        setCalendarYear((y) => y - 1);
-                                                    } else {
-                                                        setCalendarMonth((m) => m - 1);
-                                                    }
-                                                }}
-                                                className="p-1 text-gray-400 hover:text-gray-600"
-                                            >
-                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                                                </svg>
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    if (calendarMonth === 11) {
-                                                        setCalendarMonth(0);
-                                                        setCalendarYear((y) => y + 1);
-                                                    } else {
-                                                        setCalendarMonth((m) => m + 1);
-                                                    }
-                                                }}
-                                                className="p-1 text-gray-400 hover:text-gray-600"
-                                            >
-                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Calendar Grid */}
-                                    <div className="grid grid-cols-7 gap-1">
-                                        {/* Day Headers */}
-                                        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((day) => (
-                                            <div key={day} className="text-center text-sm font-medium text-gray-500 py-2">
-                                                {day}
-                                            </div>
-                                        ))}
-
-                                        {/* Calendar Days */}
-                                        {calendarCells.map((date, index) => {
-                                            const isCurrentMonth = date.getMonth() === calendarMonth;
-                                            const isToday = date.toDateString() === today.toDateString();
-                                            const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-                                            const isPastDay = date < startOfToday;
-                                            const y = date.getFullYear();
-                                            const m = `${date.getMonth() + 1}`.padStart(2, '0');
-                                            const d2 = `${date.getDate()}`.padStart(2, '0');
-                                            const iso = `${y}-${m}-${d2}`;
-                                            const isSelected = selectedDate === iso;
-                                            const wh = getWHForDate(iso);
-                                            const isWeekdayAvailable = !!wh?.isAvailable;
-                                            const baseClasses = 'min-w-0 px-0.5 py-2 text-xs sm:p-2 sm:text-sm rounded-md transition-colors';
-                                            let stateClasses = '';
-                                            if (!isCurrentMonth) {
-                                                stateClasses = 'text-gray-400';
-                                            } else if (isPastDay && !isToday) {
-                                                stateClasses = 'text-gray-300 bg-gray-50 cursor-not-allowed';
-                                            } else if (isToday) {
-                                                stateClasses = 'bg-blue-100 text-blue-900 font-semibold';
-                                            } else if (!isWeekdayAvailable) {
-                                                stateClasses = 'text-gray-300 bg-gray-50 cursor-not-allowed';
-                                            } else if (isSelected) {
-                                                stateClasses = 'bg-gray-900 text-white';
-                                            } else {
-                                                stateClasses = 'text-gray-900 hover:bg-gray-100';
-                                            }
-                                            return (
-                                                <button
-                                                    key={`${iso}-${index}`}
-                                                    onClick={() => {
-                                                        if ((!isPastDay || isToday) && isWeekdayAvailable) {
-                                                            setSelectedDate(iso);
-                                                            setShowDateTimeError(false);
-
-                                                            // Auto-select first available slot for the new date
-                                                            const slots = slotsForDate(iso);
-                                                            const firstAvailable = slots.find(time => !isPastForToday(iso, time));
-                                                            if (firstAvailable) {
-                                                                setSelectedTime(firstAvailable);
-                                                            } else {
-                                                                setSelectedTime('');
-                                                            }
-                                                        }
-                                                    }}
-                                                    disabled={(isPastDay && !isToday) || !isWeekdayAvailable}
-                                                    className={`${baseClasses} ${stateClasses}`}
-                                                >
-                                                    {date.getDate()}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Appointment Section */}
-                                <div>
-                                    {/* Service Selection */}
-                                    <div className="mb-6">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">Services</label>
-                                        <select
-                                            value={bookingSelectedService}
-                                            onChange={(e) => setBookingSelectedService(e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                        >
-                                            {(!providerData?.services || providerData.services.length === 0) ? (
-                                                <option value="">No services available</option>
-                                            ) : (
-                                                providerData.services.map((service: string, idx: number) => (
-                                                    <option key={`${service}-${idx}`} value={service}>
-                                                        {service}
-                                                    </option>
-                                                ))
-                                            )}
-                                        </select>
-                                        {bookingSelectedService && (
-                                            <div className="mt-2 flex items-center gap-2 text-sm text-gray-600">
-                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                </svg>
-                                                <span>Duration: {getSelectedServiceDuration()} minutes</span>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Next Available */}
-                                    <div>
-                                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Select Time <span className="text-red-500">*</span></h3>
-                                        <p className="text-xs text-gray-500 mb-4">Available time slots based on service duration and provider's working hours</p>
-                                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Next available</h3>
-
-                                        {/* Selected Day */}
-                                        <div className="mb-6">
-                                            <div className="flex items-center justify-between mb-3">
-                                                <h4 className="text-sm font-medium text-gray-900">{new Date(selectedDate).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h4>
-                                                {selectedDate === todayISO && (
-                                                    <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">TODAY</span>
-                                                )}
-                                                {selectedDate === tomorrowISO && (
-                                                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">TOMORROW</span>
-                                                )}
-                                            </div>
-                                            <div className="grid grid-cols-3 gap-3">
-                                                {slotsForDate(selectedDate).map((time, i) => {
-                                                    const disabled = isPastForToday(selectedDate, time);
-                                                    const isSelected = selectedTime && timeStringToMinutes(selectedTime) === timeStringToMinutes(time);
-                                                    return (
-                                                        <button
-                                                            key={`${time}-${i}`}
-                                                            onClick={() => {
-                                                                if (!disabled) {
-                                                                    setSelectedTime(time);
-                                                                    setShowDateTimeError(false);
-                                                                }
-                                                            }}
-                                                            disabled={disabled}
-                                                            className={`px-3 py-2 text-sm rounded-full border transition-colors ${disabled
-                                                                ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
-                                                                : isSelected
-                                                                    ? 'bg-[#06202E] text-white border-[#06202E]'
-                                                                    : 'bg-white text-gray-700 border-gray-200 hover:border-blue-500 hover:text-blue-600'
-                                                                }`}
-                                                        >
-                                                            {time}
-                                                        </button>
-                                                    );
-                                                })}
-                                                {slotsForDate(selectedDate).length === 0 && (
-                                                    <div className="col-span-3 text-sm text-gray-500 italic">No slots for this day.</div>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Action Buttons */}
-                            <div className="flex flex-col space-y-3 pt-6 mt-auto border-t border-gray-200">
-                                {/* Error Message */}
-                                {showDateTimeError && (!selectedDate || !selectedTime) && (
-                                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md text-sm">
-                                        <div className="flex items-center space-x-2">
-                                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                                            </svg>
-                                            <span>Please select both a date and time for your appointment before continuing.</span>
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="flex justify-end space-x-3">
-                                    <button
-                                        onClick={() => {
-                                            setShowBookingModal(false);
-                                            setShowDateTimeError(false);
-                                        }}
-                                        className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            // Validate that both date and time are selected
-                                            if (!selectedDate || !selectedTime) {
-                                                setShowDateTimeError(true);
-                                                toast.error('Please select both a date and time for your appointment');
-                                                return;
-                                            }
-
-                                            // Persist booking draft to localStorage
-                                            try {
-                                                const svcFromApi = ((providerFromApi as any)?.services || []).find((s: any) => {
-                                                    if (!s) return false;
-                                                    const name = s?.name || String(s);
-                                                    return name === bookingSelectedService;
-                                                });
-                                                const draft = {
-                                                    provider: {
-                                                        id,
-                                                        name: providerData.name,
-                                                        address: providerData.address,
-                                                        image: providerData.image,
-                                                    },
-                                                    service: svcFromApi || { name: bookingSelectedService },
-                                                    date: selectedDate,
-                                                    time: selectedTime,
-                                                };
-                                                localStorage.setItem('bookingDraft', JSON.stringify(draft));
-                                            } catch { }
-
-                                            // Navigate to booking page with provider ID
-                                            navigate(`/patient/booking/${id}`, {
-                                                state: {
-                                                    provider: {
-                                                        id,
-                                                        name: providerData.name,
-                                                        address: providerData.address,
-                                                        image: providerData.image,
-                                                    },
-                                                    service: bookingSelectedService,
-                                                    date: selectedDate,
-                                                    time: selectedTime,
-                                                }
-                                            });
-                                            setShowBookingModal(false);
-                                            setShowDateTimeError(false);
-                                        }}
-                                        disabled={!selectedDate || !selectedTime}
-                                        className={`px-4 py-2 rounded-md transition-colors ${!selectedDate || !selectedTime
-                                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                                            : 'bg-gray-900 text-white hover:bg-gray-800'
-                                            }`}
-                                    >
-                                        Book Appointment
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {showBookingModal && bookingModal}
 
             {/* Report Provider Modal (Patient only) */}
             {showReportModal && (

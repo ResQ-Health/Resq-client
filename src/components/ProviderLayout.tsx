@@ -6,7 +6,7 @@ import { TbReport, TbTruckDelivery } from 'react-icons/tb';
 import { IoNotificationsOutline } from 'react-icons/io5';
 import { FiLogOut, FiMenu, FiSearch, FiX } from 'react-icons/fi';
 import { useAuth } from '../contexts/AuthContext';
-import { redirectToSignIn } from '../config/logoutRedirect';
+import { getWebsiteHomeUrl, redirectToSignIn } from '../config/logoutRedirect';
 import { useProviderSearch } from '../contexts/ProviderSearchContext';
 import { usePendingAppointments } from '../services/providerService';
 import logo from '/icons/Logomark (1).png'
@@ -67,7 +67,7 @@ const ProviderLayout: React.FC = () => {
         className={`${isMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'} lg:visible lg:translate-x-0 w-64 ${isCollapsed ? 'lg:w-20' : ''} bg-white border-r border-gray-200 flex flex-col fixed inset-y-0 left-0 z-30 transition-all duration-300 ease-in-out`}
       >
         <div className="p-6 flex items-center justify-between">
-          <a href="https://resqhealth.africa" className="flex items-center gap-2 overflow-hidden hover:opacity-90 transition-opacity">
+          <a href={getWebsiteHomeUrl()} className="flex items-center gap-2 overflow-hidden hover:opacity-90 transition-opacity">
             <img src={logo} alt="RESQ" className="w-10 h-10 min-w-[40px]" />
             <span className={`text-2xl font-bold text-[#06202E] transition-opacity duration-300 ${isCollapsed ? 'lg:hidden' : 'opacity-100'}`}>
               RESQ
