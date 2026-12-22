@@ -1037,7 +1037,7 @@ export default function SearchPage() {
                         <p className="text-sm text-gray-500 mt-3 font-medium">Loading medical diagnostic services catalog...</p>
                     </div>
                 ) : isError ? (
-                    <p role="alert" className="py-24 text-center">We couldn?t load the diagnostic services catalogue.</p>
+                    <p role="alert" className="py-24 text-center">We couldn't load the diagnostic services catalogue.</p>
                 ) : isSearching || isCategoryFiltered || hasActiveFilters ? (
                     /* GRID VIEW (For Search Results, Category Tab Selection, OR Filtered Views) */
                     <div>
