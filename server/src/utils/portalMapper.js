@@ -283,6 +283,7 @@ function normalizeBodyPart(service, scanType) {
     const text = `${bpRaw} ${name}`.toLowerCase();
 
     if (/abdomen.*pelvis|pelvis.*abdomen/.test(text)) return 'Abdomen and Pelvis';
+    if (/\bcxr\b|thorax|\blung\b|chest/.test(text) && scanType === 'X-Ray') return 'Chest';
     if (/\bbrain\b|\bhead\b|cranial/.test(text)) return 'Head and brain';
     if (/hand|wrist/.test(text)) return 'Hand and wrist';
     if (/foot|ankle/.test(text)) return 'Foot and ankle';

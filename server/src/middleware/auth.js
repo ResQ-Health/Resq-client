@@ -3,14 +3,32 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { redisClient } = require('../config/redis');
 
-const isPhoneVerificationRoute = (req) =>
-    req.baseUrl.endsWith('/auth') &&
-    (
-        req.path === '/' ||
-        req.path === '/me' ||
-        req.path.startsWith('/me/') ||
-        ['/phone-otp/request', '/phone-otp/verify', '/handoff/create', '/logout'].includes(req.path)
-    );
+const isPhoneVerificationRoute = (req) => {
+    const base = String(req.baseUrl || '');
+    const p = String(req.path || '');
+    if (base.endsWith('/auth')) {
+        return (
+            p === '/' ||
+            p === '/me' ||
+            p.startsWith('/me/') ||
+            ['/phone-otp/request', '/phone-otp/verify', '/handoff/create', '/logout'].includes(p)
+        );
+    }
+    if (base.endsWith('/payments') && p === '/') return true;
+    if (base.endsWith('/v1')) {
+        return (
+            p === '/notices' ||
+            p === '/notices/read' ||
+            p === '/support' ||
+            p.startsWith('/support/') ||
+            p === '/bookings' ||
+            p.startsWith('/bookings/') ||
+            p === '/consults' ||
+            p.startsWith('/consults/')
+        );
+    }
+    return false;
+};
 
 const enforcePhoneVerification = (req, res) => {
     if ((req.user.phone_verified === true && Boolean(req.user.phone_number)) || isPhoneVerificationRoute(req)) return false;
