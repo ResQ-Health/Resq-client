@@ -39,4 +39,8 @@ router.post('/consults/callback', optionalAuth, portalController.createConsultCa
 router.get('/consults', protect, portalController.listConsults);
 router.get('/consults/:id', optionalAuth, portalController.getConsultById);
 
+// Product analytics & client error telemetry (public, non-blocking)
+router.post('/events', (req, res) => res.status(200).json({ success: true }));
+router.post('/telemetry/errors', (req, res) => res.status(200).json({ success: true }));
+
 module.exports = router;

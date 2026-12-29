@@ -68,6 +68,26 @@ describe('auth protect middleware phone verification rules', () => {
     expect(req.user?.id).toBe('S0E_Qgk2Fp');
   });
 
+  it('allows GET /api/v1/notices, /support, and /payments for email-verified users without a verified phone', async () => {
+    const token = jwt.sign({ userId: 'S0E_Qgk2Fp' }, process.env.JWT_SECRET);
+    for (const [baseUrl, path] of [
+      ['/api/v1', '/notices'],
+      ['/api/v1', '/support'],
+      ['/api/v1/payments', '/'],
+    ]) {
+      const req: any = {
+        headers: { authorization: `Bearer ${token}` },
+        baseUrl,
+        path,
+      };
+      const res = createMockRes();
+      const next = vi.fn();
+      await protect(req, res, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res.statusCode).toBe(200);
+    }
+  });
+
   it('still blocks non-exempt routes when phone_verified is false', async () => {
     const token = jwt.sign({ userId: 'S0E_Qgk2Fp' }, process.env.JWT_SECRET);
     const req: any = {
