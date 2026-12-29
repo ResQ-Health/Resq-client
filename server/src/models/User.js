@@ -84,8 +84,10 @@ const userSchema = new mongoose.Schema({
     },
     location_details: {
         address: { type: String, trim: true },
+        area: { type: String, trim: true },
         city: { type: String, trim: true },
-        state: { type: String, trim: true }
+        state: { type: String, trim: true },
+        country: { type: String, trim: true, default: 'NG' }
     },
     metadata: {
         emergency_contact: {
@@ -107,8 +109,19 @@ const userSchema = new mongoose.Schema({
         notification_settings: {
             email: { type: Boolean, default: true },
             push: { type: Boolean, default: true },
-            sms: { type: Boolean, default: false }
-        }
+            sms: { type: Boolean, default: false },
+            reminders: { type: Boolean, default: true },
+            offers: { type: Boolean, default: false },
+            offersAt: { type: String, default: null }
+        },
+        portal_places: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        portal_people: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        saved_centres: { type: [String], default: [] },
+        centre_numbers: { type: mongoose.Schema.Types.Mixed, default: {} },
+        account_changes: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        portal_sessions: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        notice_read: { type: mongoose.Schema.Types.Mixed, default: { ids: [], allAt: null } },
+        two_step: { type: mongoose.Schema.Types.Mixed, default: null }
     },
     payment_methods: [{
         id: { type: String, required: true }, // Payment method ID from payment provider

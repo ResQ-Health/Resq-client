@@ -5,6 +5,7 @@ const router = express.Router();
 // Import controllers
 const authController = require('../controllers/authController');
 const handoffAuthController = require('../controllers/handoffAuthController');
+const portalController = require('../controllers/portalController');
 const { validateRegister, validateLogin, validateOtpVerification, validateResendOtp, validateOAuthLogin, validateForgotPassword, validateResetPassword } = require('../middleware/validation');
 const { protect, adminOnly, patientOnly, patientOrClinician } = require('../middleware/auth');
 const { upload, compressAndUpload } = require('../controllers/authController');
@@ -46,6 +47,24 @@ router.get('/', protect, patientOrClinician, authController.getUserProfile);
 router.get('/me', protect, patientOrClinician, authController.getUserProfile);
 router.put('/me', protect, patientOrClinician, upload.single('profile_picture'), authController.handleMulterError, compressAndUpload, authController.updateUserProfile);
 router.delete('/me', protect, patientOrClinician, authController.deleteAccount);
+
+// Patient portal account management (/auth/me/*)
+router.get('/me/sessions', protect, patientOrClinician, portalController.getSessions);
+router.delete('/me/sessions/:sessionId', protect, patientOrClinician, portalController.deleteSession);
+router.get('/me/changes', protect, patientOrClinician, portalController.getAccountChanges);
+router.post('/me/places', protect, patientOrClinician, portalController.addSavedPlace);
+router.delete('/me/places/:placeId', protect, patientOrClinician, portalController.deleteSavedPlace);
+router.post('/me/people', protect, patientOrClinician, portalController.addSavedPerson);
+router.put('/me/people/:personId', protect, patientOrClinician, portalController.updateSavedPerson);
+router.delete('/me/people/:personId', protect, patientOrClinician, portalController.deleteSavedPerson);
+router.post('/me/centres/:providerId', protect, patientOrClinician, portalController.toggleSavedCentre);
+router.delete('/me/centres/:providerId', protect, patientOrClinician, portalController.toggleSavedCentre);
+router.put('/me/photo', protect, patientOrClinician, portalController.updatePhoto);
+router.delete('/me/photo', protect, patientOrClinician, portalController.updatePhoto);
+router.post('/me/password', protect, patientOrClinician, portalController.updatePortalPassword);
+router.post('/me/contact/code', protect, patientOrClinician, portalController.requestContactCode);
+router.post('/me/contact/verify', protect, patientOrClinician, portalController.verifyContactCode);
+router.post('/me/two-step', protect, patientOrClinician, portalController.updateTwoStep);
 
 // Admin management routes
 router.put('/assign-admin', protect, adminOnly, authController.assignAdminPrivileges);
