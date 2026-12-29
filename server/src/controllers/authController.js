@@ -27,6 +27,7 @@ const PasswordResetToken = require('../models/PasswordResetToken');
 const AuthHandoffToken = require('../models/AuthHandoffToken');
 const { sendPasswordResetEmail, sendOTPEmail, generateOTP } = require('../config/email');
 const { getFrontendUrl } = require('../config/frontendUrl');
+const { buildPortalAccount } = require('../utils/portalMapper');
 const { sendWhatsAppOTP } = require('../config/reawap');
 const OTP = require('../models/OTP');
 const { normalizePhoneNumber, phoneNumberInUse } = require('../utils/phoneNumber');
@@ -1346,6 +1347,85 @@ const updateUserProfile = async (req, res) => {
             }
         }
 
+        // Accept patient portal camelCase profile updates alongside legacy payloads
+        const splitName = (full) => {
+            const parts = String(full || '').trim().split(/\s+/);
+            return { first_name: parts[0] || '', last_name: parts.slice(1).join(' ') || '' };
+        };
+        if (req.body.firstName !== undefined || req.body.lastName !== undefined || req.body.dob !== undefined || req.body.sex !== undefined) {
+            user.personal_details = {
+                ...(user.personal_details || {}),
+                ...(req.body.firstName !== undefined ? { first_name: String(req.body.firstName).trim() } : {}),
+                ...(req.body.lastName !== undefined ? { last_name: String(req.body.lastName).trim() } : {}),
+                ...(req.body.dob !== undefined ? { date_of_birth: req.body.dob } : {}),
+                ...(req.body.sex !== undefined ? { gender: req.body.sex } : {}),
+            };
+            const firstName = user.personal_details.first_name || '';
+            const lastName = user.personal_details.last_name || '';
+            if (firstName || lastName) user.full_name = `${firstName} ${lastName}`.trim();
+        }
+        if (req.body.address !== undefined) {
+            if (req.body.address === null) {
+                user.location_details = { address: '', area: '', city: '', state: '', country: 'NG' };
+            } else {
+                user.location_details = {
+                    ...(user.location_details || {}),
+                    ...(req.body.address.street !== undefined ? { address: req.body.address.street || '' } : {}),
+                    ...(req.body.address.area !== undefined ? { area: req.body.address.area || '' } : {}),
+                    ...(req.body.address.city !== undefined ? { city: req.body.address.city || '' } : {}),
+                    ...(req.body.address.state !== undefined ? { state: req.body.address.state || '' } : {}),
+                    ...(req.body.address.country !== undefined ? { country: req.body.address.country || 'NG' } : {}),
+                };
+            }
+        }
+        if (req.body.emergencyContact !== undefined) {
+            user.metadata = user.metadata || {};
+            if (req.body.emergencyContact === null) {
+                user.metadata.emergency_contact = {};
+            } else {
+                const nm = splitName(req.body.emergencyContact.name);
+                user.metadata.emergency_contact = {
+                    ...nm,
+                    phone_number: req.body.emergencyContact.phone || '',
+                    relationship_to_you: req.body.emergencyContact.relationship || '',
+                };
+            }
+            user.markModified('metadata');
+        }
+        if (req.body.nextOfKin !== undefined) {
+            user.metadata = user.metadata || {};
+            if (req.body.nextOfKin === null) {
+                user.metadata.next_of_kin = {};
+            } else {
+                const nm = splitName(req.body.nextOfKin.name);
+                user.metadata.next_of_kin = {
+                    ...nm,
+                    phone_number: req.body.nextOfKin.phone || '',
+                    relationship_to_you: req.body.nextOfKin.relationship || '',
+                };
+            }
+            user.markModified('metadata');
+        }
+        if (req.body.sameAsEmergency !== undefined) {
+            user.metadata = user.metadata || {};
+            user.metadata.same_as_emergency_contact = Boolean(req.body.sameAsEmergency);
+            user.markModified('metadata');
+        }
+        if (req.body.notifications !== undefined && typeof req.body.notifications === 'object') {
+            user.metadata = user.metadata || {};
+            const cur = user.metadata.notification_settings || {};
+            user.metadata.notification_settings = {
+                ...cur,
+                ...(req.body.notifications.whatsapp !== undefined ? { sms: Boolean(req.body.notifications.whatsapp) } : {}),
+                ...(req.body.notifications.email !== undefined ? { email: Boolean(req.body.notifications.email) } : {}),
+                ...(req.body.notifications.push !== undefined ? { push: Boolean(req.body.notifications.push) } : {}),
+                ...(req.body.notifications.reminders !== undefined ? { reminders: Boolean(req.body.notifications.reminders) } : {}),
+                ...(req.body.notifications.offers !== undefined ? { offers: Boolean(req.body.notifications.offers) } : {}),
+                ...(req.body.notifications.offersAt !== undefined ? { offersAt: req.body.notifications.offersAt } : {}),
+            };
+            user.markModified('metadata');
+        }
+
         await user.save();
 
         // Clear Redis cache to force refresh on next request
@@ -1364,6 +1444,7 @@ const updateUserProfile = async (req, res) => {
         return res.json({
             success: true,
             message: 'Profile updated successfully',
+            account: buildPortalAccount(responseData),
             data: responseData,
             metadata: responseMetadata
         });
@@ -1385,8 +1466,8 @@ const getUserProfile = async (req, res) => {
                 const cachedUser = await redisClient.get(`user:${req.user.id}`);
                 if (cachedUser) {
                     user = JSON.parse(cachedUser);
-                    // If cached user doesn't have profile_picture, fetch from DB to ensure consistency
-                    if (!user.profile_picture || !user.profile_picture.url) {
+                    // Force DB lookup if cached object omits full profile/portal metadata
+                    if (!user.profile_picture || !user.profile_picture.url || !user.personal_details) {
                         user = null; // Force DB lookup
                     }
                 }
@@ -1542,26 +1623,14 @@ const getUserProfile = async (req, res) => {
             metadata: responseMetadata
         });
 
-        const account = {
-            id: String(user.id || ''),
-            firstName: personalDetails.first_name || '',
-            lastName: personalDetails.last_name || '',
-            phone: user.phone_number || contactDetails.phone_number || '',
-            ...(user.email ? { email: user.email } : {}),
-            ...(personalDetails.date_of_birth ? { dob: personalDetails.date_of_birth } : {}),
-            ...(personalDetails.gender === 'Male' || personalDetails.gender === 'Female'
-                ? { sex: personalDetails.gender }
-                : {}),
-            photoUrl: profilePicture.url || null,
-            emailVerified: Boolean(user.email_verified),
-            notifications: {
-                reminders: true,
-                whatsapp: Boolean(metadata?.notification_settings?.sms),
-                email: metadata?.notification_settings?.email !== false,
-                push: metadata?.notification_settings?.push !== false
-            },
-            sameAsEmergency: Boolean(metadata?.same_as_emergency_contact)
-        };
+        const account = buildPortalAccount({
+            ...user,
+            personal_details: personalDetails,
+            contact_details: contactDetails,
+            location_details: locationDetails,
+            metadata: responseMetadata,
+            profile_picture: profilePicture,
+        });
 
         res.json({
             success: true,

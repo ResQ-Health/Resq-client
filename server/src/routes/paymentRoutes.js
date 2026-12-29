@@ -4,7 +4,11 @@ const router = express.Router();
 
 // Import controllers
 const paymentController = require("../controllers/paymentController");
+const portalController = require("../controllers/portalController");
 const { protect, patientOnly, optionalAuth } = require("../middleware/auth");
+
+// List portal payment/refund history
+router.get("/", protect, portalController.listPayments);
 
 // Direct confirmation of appointment payment (patient portal / checkout)
 router.post("/confirm-appointment", optionalAuth, paymentController.confirmAppointmentPayment);

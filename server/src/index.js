@@ -53,6 +53,7 @@ const reviewRoutes = require('./routes/reviewRoutes');
 const providerAdminRoutes = require('./routes/providerAdminRoutes');
 const offerRoutes = require('./routes/offerRoutes');
 const locationRoutes = require('./routes/locationRoutes');
+const portalRoutes = require('./routes/portalRoutes');
 
 // Import middleware
 const { notFound, errorHandler } = require('./middleware/error');
@@ -189,6 +190,7 @@ app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/offers', offerRoutes);
 app.use('/api/v1/locations', locationRoutes);
+app.use('/api/v1', portalRoutes);
 
 // Error handling middleware
 app.use(notFound);
