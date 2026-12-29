@@ -1542,8 +1542,30 @@ const getUserProfile = async (req, res) => {
             metadata: responseMetadata
         });
 
+        const account = {
+            id: String(user.id || ''),
+            firstName: personalDetails.first_name || '',
+            lastName: personalDetails.last_name || '',
+            phone: user.phone_number || contactDetails.phone_number || '',
+            ...(user.email ? { email: user.email } : {}),
+            ...(personalDetails.date_of_birth ? { dob: personalDetails.date_of_birth } : {}),
+            ...(personalDetails.gender === 'Male' || personalDetails.gender === 'Female'
+                ? { sex: personalDetails.gender }
+                : {}),
+            photoUrl: profilePicture.url || null,
+            emailVerified: Boolean(user.email_verified),
+            notifications: {
+                reminders: true,
+                whatsapp: Boolean(metadata?.notification_settings?.sms),
+                email: metadata?.notification_settings?.email !== false,
+                push: metadata?.notification_settings?.push !== false
+            },
+            sameAsEmergency: Boolean(metadata?.same_as_emergency_contact)
+        };
+
         res.json({
             success: true,
+            account,
             data: {
                 id: user.id,
                 full_name: user.full_name,
